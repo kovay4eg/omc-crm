@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\EventSummary;
 use Illuminate\Http\Response;
@@ -16,7 +15,7 @@ class EventSummaryController extends Controller
             'images',
         ]);
 
-        abort_unless($this->canBeShownPublicly($eventSummary), 404);
+        abort_unless($eventSummary->isPubliclyVisible(), 404);
 
         return response()->view('event_summaries.show', [
             'summary' => $eventSummary,
@@ -45,16 +44,5 @@ class EventSummaryController extends Controller
             'summary' => $summary,
             'isPreview' => true,
         ]);
-    }
-
-    protected function canBeShownPublicly(EventSummary $summary): bool
-    {
-        return $summary->isPublished()
-            && $summary->event !== null
-            && $summary->event->event_date->lt(today())
-            && in_array($summary->event->status, [
-                EventStatus::Published,
-                EventStatus::Rescheduled,
-            ], true);
     }
 }

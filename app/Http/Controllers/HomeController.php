@@ -29,12 +29,7 @@ class HomeController extends Controller
 
         $events = Event::query()
             ->withCount('registrations')
-            ->whereDate('event_date', '>=', today())
-            ->whereIn('status', [
-                EventStatus::Published->value,
-                EventStatus::Rescheduled->value,
-                EventStatus::Cancelled->value,
-            ])
+            ->publiclyAnnounced()
             ->orderBy('event_date')
             ->get()
             ->each(function (Event $event) {
@@ -56,15 +51,7 @@ class HomeController extends Controller
                 'event',
                 'images',
             ])
-            ->where('status', EventSummary::STATUS_PUBLISHED)
-            ->whereHas('event', function ($query) {
-                $query
-                    ->whereDate('event_date', '<', today())
-                    ->whereIn('status', [
-                        EventStatus::Published->value,
-                        EventStatus::Rescheduled->value,
-                    ]);
-            })
+            ->publiclyVisible()
             ->get()
             ->sortByDesc(fn (EventSummary $summary) => $summary->event->event_date)
             ->values();

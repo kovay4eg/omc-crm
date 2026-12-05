@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\DeletesMediaFiles;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -55,6 +56,17 @@ class EventSummary extends Model
     public function isPublished(): bool
     {
         return $this->status === self::STATUS_PUBLISHED;
+    }
+
+    public function scopePubliclyVisible(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_PUBLISHED)
+            ->whereHas('event', fn (Builder $event): Builder => $event->eligibleForPublicSummary());
+    }
+
+    public function isPubliclyVisible(): bool
+    {
+        return $this->isPublished() && $this->event?->isEligibleForPublicSummary() === true;
     }
 
     protected function mediaFields(): array

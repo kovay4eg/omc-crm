@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\HomepageSetting;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 class EventController extends Controller
 {
@@ -13,12 +15,7 @@ class EventController extends Controller
     {
         $events = Event::query()
             ->withCount('registrations')
-            ->whereDate('event_date', '>=', today())
-            ->whereIn('status', [
-                EventStatus::Published->value,
-                EventStatus::Rescheduled->value,
-                EventStatus::Cancelled->value,
-            ])
+            ->publiclyAnnounced()
             ->orderBy('event_date')
             ->get()
             ->each(function (Event $event) {
@@ -32,23 +29,27 @@ class EventController extends Controller
                 $event->registration_is_available =
                     $event->has_registration_button
                     && $event->status !== EventStatus::Cancelled
-                    && !$event->is_full;
+                    && ! $event->is_full;
             });
 
         return view('events.index', compact('events'));
     }
 
-    public function show(Event $event): Response
+    public function show(Event $event): Response|RedirectResponse
     {
-        abort_unless(
-            $event->event_date->gte(today())
-                && in_array($event->status, [
-                    EventStatus::Published,
-                    EventStatus::Rescheduled,
-                    EventStatus::Cancelled,
-                ], true),
-            404,
-        );
+        if ($event->isEligibleForPublicSummary()) {
+            $summary = $event->summary()->publiclyVisible()->first();
+
+            abort_unless($summary, 404);
+
+            // The editor can unpublish the summary or reschedule the event.
+            // Do not cache this redirect in browsers or at shared proxies.
+            return redirect()
+                ->route('event-summaries.show', ['eventSummary' => $summary], 301)
+                ->header('Cache-Control', 'no-store');
+        }
+
+        abort_unless($event->isPubliclyAnnounced(), 404);
 
         $event->loadCount('registrations');
 
@@ -73,7 +74,7 @@ class EventController extends Controller
             'event' => $event,
             'smmTitle' => $event->smm_title ?: $event->title,
             'smmDescription' => $event->smm_description
-                ?: \Illuminate\Support\Str::limit(
+                ?: Str::limit(
                     preg_replace('/\s+/', ' ', trim($event->description)),
                     180,
                 ),

@@ -15,7 +15,9 @@ use App\Http\Controllers\GoogleController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IosAppDownloadController;
 use App\Http\Controllers\PublicMediaController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Middleware\EnsureFrontendIsAvailable;
+use App\Http\Middleware\RedirectWwwPublicHost;
 use App\Http\Middleware\TrackSiteVisit;
 use App\Models\CalendarPlan;
 use App\Models\Report;
@@ -38,17 +40,23 @@ Route::get('/download/android', AndroidAppDownloadController::class)
 Route::get('/download/ios', IosAppDownloadController::class)
     ->name('app.download.ios');
 
-Route::get('/app', AppDownloadController::class)
-    ->name('app.download');
+Route::middleware(RedirectWwwPublicHost::class)->group(function () {
+    Route::get('/app', AppDownloadController::class)
+        ->name('app.download');
 
-Route::view('/privacy-policy', 'privacy-policy')
-    ->name('privacy-policy');
+    Route::view('/privacy-policy', 'privacy-policy')
+        ->name('privacy-policy');
 
-Route::view('/support/omc-crm', 'omc-crm-support')
-    ->name('omc-crm.support');
+    Route::view('/support/omc-crm', 'omc-crm-support')
+        ->name('omc-crm.support');
 
-Route::view('/account-deletion', 'account-deletion')
-    ->name('account-deletion');
+    Route::view('/account-deletion', 'account-deletion')
+        ->name('account-deletion');
+
+    Route::get('/sitemap.xml', SitemapController::class)
+        ->middleware(EnsureFrontendIsAvailable::class)
+        ->name('sitemap');
+});
 
 Route::get('/media/{path}', PublicMediaController::class)
     ->where('path', '.*')
@@ -76,7 +84,7 @@ Route::get('/team/departments/{department}/slides/{index}/{filename?}', [Departm
     ->whereNumber('index')
     ->name('departments.slide');
 
-Route::middleware([EnsureFrontendIsAvailable::class, TrackSiteVisit::class])->group(function () {
+Route::middleware([RedirectWwwPublicHost::class, EnsureFrontendIsAvailable::class, TrackSiteVisit::class])->group(function () {
     Route::get('/', [HomeController::class, 'index']);
 
     Route::get('/events/{event}/image', [EventImageController::class, 'show'])

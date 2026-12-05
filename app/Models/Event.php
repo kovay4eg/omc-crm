@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EventStatus;
 use App\Models\Concerns\DeletesMediaFiles;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,17 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Event extends Model
 {
     use DeletesMediaFiles;
+
+    private const PUBLIC_ANNOUNCEMENT_STATUSES = [
+        EventStatus::Published,
+        EventStatus::Rescheduled,
+        EventStatus::Cancelled,
+    ];
+
+    private const PUBLIC_SUMMARY_STATUSES = [
+        EventStatus::Published,
+        EventStatus::Rescheduled,
+    ];
 
     protected $fillable = [
         'title',
@@ -55,6 +67,30 @@ class Event extends Model
         'google_last_synced_at' => 'datetime',
         'status' => EventStatus::class,
     ];
+
+    public function scopePubliclyAnnounced(Builder $query): Builder
+    {
+        return $query->whereDate('event_date', '>=', today())
+            ->whereIn('status', array_column(self::PUBLIC_ANNOUNCEMENT_STATUSES, 'value'));
+    }
+
+    public function isPubliclyAnnounced(): bool
+    {
+        return $this->event_date->gte(today())
+            && in_array($this->status, self::PUBLIC_ANNOUNCEMENT_STATUSES, true);
+    }
+
+    public function scopeEligibleForPublicSummary(Builder $query): Builder
+    {
+        return $query->whereDate('event_date', '<', today())
+            ->whereIn('status', array_column(self::PUBLIC_SUMMARY_STATUSES, 'value'));
+    }
+
+    public function isEligibleForPublicSummary(): bool
+    {
+        return $this->event_date->lt(today())
+            && in_array($this->status, self::PUBLIC_SUMMARY_STATUSES, true);
+    }
 
     public function registrations(): HasMany
     {

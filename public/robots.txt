@@ -1,2 +1,4 @@
 User-agent: *
 Disallow:
+
+Sitemap: https://omc.pl.ua/sitemap.xml
