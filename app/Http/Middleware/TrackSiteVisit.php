@@ -20,7 +20,8 @@ class TrackSiteVisit
     {
         $response = $next($request);
 
-        if (! $request->isMethod('GET') || $request->expectsJson() || ! $response->isSuccessful() || ! $request->hasSession()) {
+        if (! $request->isMethod('GET') || $request->expectsJson() || ! $response->isSuccessful() || ! $request->hasSession()
+            || ! str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
             return $response;
         }
 
@@ -34,7 +35,7 @@ class TrackSiteVisit
             // Не зберігаємо IP-адреси, імена чи інші персональні дані.
             $sessionHash = hash('sha256', $sessionId);
 
-            if (Cache::add('site-visit:' . $sessionHash, true, now()->addMinute())) {
+            if (Cache::add('site-visit:'.$sessionHash, true, now()->addMinute())) {
                 $now = now('Europe/Kyiv');
 
                 SiteVisit::query()->updateOrCreate(

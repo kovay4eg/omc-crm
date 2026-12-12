@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class EventRegistrationController extends Controller
 {
@@ -24,13 +25,13 @@ class EventRegistrationController extends Controller
         ]);
 
         try {
-            $registration = DB::transaction(function () use ($validated) {
+            [$registration, $event] = DB::transaction(function () use ($validated): array {
                 $event = Event::query()
                     ->lockForUpdate()
                     ->findOrFail($validated['event_id']);
 
                 if (
-                    !in_array(
+                    $event->summary_only || $event->event_date->lt(today()) || ! in_array(
                         $event->status,
                         [EventStatus::Published, EventStatus::Rescheduled],
                         true
@@ -42,7 +43,7 @@ class EventRegistrationController extends Controller
                 }
 
                 if (
-                    !$event->has_registration_button ||
+                    ! $event->has_registration_button ||
                     $event->registration_type !== 'internal'
                 ) {
                     throw ValidationException::withMessages([
@@ -80,12 +81,7 @@ class EventRegistrationController extends Controller
                     'source' => 'internal',
                 ]);
 
-                if ($event->notify_email) {
-                    Mail::to($event->notify_email)
-                        ->send(new NewRegistrationNotification($registration, $event));
-                }
-
-                return $registration;
+                return [$registration, $event];
             });
         } catch (QueryException $exception) {
             if ($exception->getCode() === '23000') {
@@ -95,6 +91,16 @@ class EventRegistrationController extends Controller
             }
 
             throw $exception;
+        }
+
+        if ($event->notify_email) {
+            try {
+                Mail::to($event->notify_email)
+                    ->queue((new NewRegistrationNotification($registration, $event))->afterCommit());
+            } catch (Throwable $exception) {
+                // Registration is already confirmed, even if delivery cannot be queued.
+                report($exception);
+            }
         }
 
         return response()->json([

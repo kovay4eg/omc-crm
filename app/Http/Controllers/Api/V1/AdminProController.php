@@ -22,11 +22,29 @@ class AdminProController extends Controller
         abort_unless(Hash::check($data['current_password'], $request->user()->password), 422,
             'Поточний пароль введено неправильно.');
 
-        $target = User::query()->findOrFail($data['target_user_id']);
-        abort_if($target->is($request->user()), 422, 'Оберіть інший обліковий запис.');
-        abort_unless($target->role === 'admin', 422, 'Передати AdminPro можна лише адміністратору.');
+        $actor = $request->user();
+        $targetId = (int) $data['target_user_id'];
+        abort_if($targetId === $actor->getKey(), 422, 'Оберіть інший обліковий запис.');
 
-        DB::transaction(fn () => AdminProAssignment::transferTo($target));
+        $target = DB::transaction(function () use ($actor, $targetId): User {
+            $users = User::query()->whereKey([$actor->getKey(), $targetId])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $current = $users->get($actor->getKey());
+            $target = $users->get($targetId);
+
+            abort_unless($current?->isAdminPro() && hash_equals($current->password, $actor->password), 403,
+                'Стан облікового запису змінився. Увійдіть знову.');
+            abort_unless($target?->role === 'admin', 422, 'Передати AdminPro можна лише адміністратору.');
+
+            AdminProAssignment::transferTo($target);
+            $current->tokens()->delete();
+            $target->tokens()->delete();
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
+                    ->whereIn('user_id', [$current->getKey(), $target->getKey()])->delete();
+            }
+
+            return $target;
+        }, 3);
         system_log('transfer_admin_pro', 'Права AdminPro передано користувачу '.$target->email);
 
         return response()->json([

@@ -15,9 +15,13 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
-        if ($request->is('api/*')) {
+        if ($request->is('api/*', 'admin', 'admin/*', 'livewire*/update', 'livewire*/upload-file')) {
             $response->headers->set('Cache-Control', 'no-store, private');
             $response->headers->set('X-Frame-Options', 'DENY');
+        }
+
+        if ($request->is('admin', 'admin/*') && ! $response->headers->has('Content-Security-Policy')) {
+            $response->headers->set('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
         }
 
         if (app()->environment('production') && $request->isSecure()) {

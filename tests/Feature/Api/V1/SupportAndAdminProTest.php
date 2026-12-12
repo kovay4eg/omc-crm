@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Jobs\SendSupportMessagePush;
 use App\Models\AdminProAssignment;
 use App\Models\SupportConversation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -16,6 +18,7 @@ class SupportAndAdminProTest extends TestCase
 
     public function test_editor_can_create_support_chat_and_only_admin_pro_can_answer(): void
     {
+        Queue::fake([SendSupportMessagePush::class]);
         $adminPro = User::factory()->create(['role' => 'admin']);
         AdminProAssignment::transferTo($adminPro);
         $editor = User::factory()->create(['role' => 'editor']);
@@ -46,6 +49,7 @@ class SupportAndAdminProTest extends TestCase
             'status' => 'waiting_user',
         ]);
         $this->assertDatabaseHas('system_logs', ['action' => 'create_support_message']);
+        Queue::assertPushed(SendSupportMessagePush::class, 2);
     }
 
     public function test_user_cannot_open_another_users_conversation(): void
@@ -95,6 +99,8 @@ class SupportAndAdminProTest extends TestCase
         $target = User::factory()->create(['role' => 'admin']);
         $otherAdmin = User::factory()->create(['role' => 'admin']);
         AdminProAssignment::transferTo($adminPro);
+        $oldAdminProToken = $adminPro->createToken('Prior AdminPro device', ['crm:access'])->accessToken;
+        $oldTargetToken = $target->createToken('Prior target device', ['crm:access'])->accessToken;
 
         Sanctum::actingAs($otherAdmin);
         $this->postJson('/api/v1/admin-pro/transfer', [
@@ -113,6 +119,8 @@ class SupportAndAdminProTest extends TestCase
         ])->assertOk();
 
         $this->assertSame($target->id, AdminProAssignment::currentUserId());
+        $this->assertModelMissing($oldAdminProToken);
+        $this->assertModelMissing($oldTargetToken);
         $this->assertDatabaseCount('admin_pro_assignments', 1);
         $this->assertDatabaseHas('system_logs', ['action' => 'transfer_admin_pro']);
     }

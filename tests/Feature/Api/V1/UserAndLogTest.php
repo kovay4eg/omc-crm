@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Models\AdminProAssignment;
 use App\Models\SystemLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -65,6 +67,94 @@ class UserAndLogTest extends TestCase
             ->assertJsonPath('data.0.action', 'site_backup_created')
             ->assertJsonPath('data.0.source', 'system')
             ->assertJsonPath('data.0.device_name', 'site-20261029T211938Z');
+    }
+
+    public function test_admin_cannot_demote_self_or_the_last_administrator(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        Sanctum::actingAs($admin);
+
+        $this->patchJson('/api/v1/users/'.$admin->id, [
+            'name' => $admin->name,
+            'email' => $admin->email,
+            'role' => 'editor',
+        ])->assertUnprocessable();
+
+        $this->assertSame('admin', $admin->fresh()->role);
+
+        $otherAdmin = User::factory()->create(['role' => 'admin']);
+        $this->patchJson('/api/v1/users/'.$otherAdmin->id, [
+            'name' => $otherAdmin->name,
+            'email' => $otherAdmin->email,
+            'role' => 'editor',
+        ])->assertOk();
+
+        $this->assertSame('editor', $otherAdmin->fresh()->role);
+    }
+
+    public function test_password_and_role_changes_revoke_existing_mobile_tokens(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $target = User::factory()->create(['role' => 'editor']);
+        $passwordToken = $target->createToken('Compromised phone')->accessToken;
+        $oldRememberToken = $target->remember_token;
+        DB::table('sessions')->insert([
+            'id' => 'editor-web-session',
+            'user_id' => $target->id,
+            'payload' => 'test',
+            'last_activity' => now()->timestamp,
+        ]);
+        Sanctum::actingAs($admin);
+
+        $this->patchJson('/api/v1/users/'.$target->id, [
+            'name' => $target->name,
+            'email' => $target->email,
+            'password' => 'new-secure-password',
+            'role' => 'editor',
+        ])->assertOk();
+
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $passwordToken->id]);
+        $this->assertDatabaseMissing('sessions', ['id' => 'editor-web-session']);
+        $this->assertNotSame($oldRememberToken, $target->fresh()->remember_token);
+
+        $roleToken = $target->createToken('Old role phone')->accessToken;
+        $this->patchJson('/api/v1/users/'.$target->id, [
+            'name' => $target->name,
+            'email' => $target->email,
+            'role' => 'content',
+        ])->assertOk();
+
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $roleToken->id]);
+    }
+
+    public function test_non_security_profile_change_keeps_existing_mobile_tokens(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $target = User::factory()->create(['role' => 'editor']);
+        $token = $target->createToken('Editor phone')->accessToken;
+        Sanctum::actingAs($admin);
+
+        $this->patchJson('/api/v1/users/'.$target->id, [
+            'name' => 'Оновлене імʼя',
+            'email' => $target->email,
+            'role' => 'editor',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->id]);
+    }
+
+    public function test_api_cannot_change_admin_pro_account(): void
+    {
+        $adminPro = User::factory()->create(['role' => 'admin']);
+        AdminProAssignment::transferTo($adminPro);
+        $admin = User::factory()->create(['role' => 'admin']);
+        Sanctum::actingAs($admin);
+
+        $this->patchJson('/api/v1/users/'.$adminPro->id, [
+            'name' => 'Стороння зміна',
+            'email' => $adminPro->email,
+            'role' => 'editor',
+        ])->assertForbidden();
     }
 
     private function headers(User $user): array

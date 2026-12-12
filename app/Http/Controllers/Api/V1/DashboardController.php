@@ -20,6 +20,7 @@ class DashboardController extends Controller
         $onlineSince = now('Europe/Kyiv')->subMinutes(5);
 
         $activeEventsQuery = Event::query()
+            ->withoutSummaryOnly()
             ->where('event_date', '>=', $today)
             ->whereIn('status', [
                 EventStatus::Published->value,
@@ -36,12 +37,12 @@ class DashboardController extends Controller
         return response()->json([
             'data' => [
                 'stats' => [
-                    'events_total' => Event::query()->count(),
+                    'events_total' => Event::withoutSummaryOnly()->count(),
                     'active_events' => (clone $activeEventsQuery)->count(),
-                    'draft_events' => Event::query()
+                    'draft_events' => Event::withoutSummaryOnly()
                         ->where('status', EventStatus::Draft->value)
                         ->count(),
-                    'cancelled_events' => Event::query()
+                    'cancelled_events' => Event::withoutSummaryOnly()
                         ->where('status', EventStatus::Cancelled->value)
                         ->count(),
                     'registrations_total' => Registration::query()->count(),

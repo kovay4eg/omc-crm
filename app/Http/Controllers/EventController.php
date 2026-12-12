@@ -37,6 +37,8 @@ class EventController extends Controller
 
     public function show(Event $event): Response|RedirectResponse
     {
+        abort_if($event->summary_only, 404);
+
         if ($event->isEligibleForPublicSummary()) {
             $summary = $event->summary()->publiclyVisible()->first();
 

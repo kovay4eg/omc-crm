@@ -31,6 +31,7 @@ class Event extends Model
         'event_date',
         'image',
         'status',
+        'summary_only',
         'notify_email',
         'has_registration_button',
         'registration_type',
@@ -65,30 +66,42 @@ class Event extends Model
         'cancel_public' => 'boolean',
         'reschedule_public' => 'boolean',
         'google_last_synced_at' => 'datetime',
+        'summary_only' => 'boolean',
         'status' => EventStatus::class,
     ];
 
+    public function scopeWithoutSummaryOnly(Builder $query): Builder
+    {
+        return $query->where('summary_only', false);
+    }
+
     public function scopePubliclyAnnounced(Builder $query): Builder
     {
-        return $query->whereDate('event_date', '>=', today())
+        return $query->withoutSummaryOnly()
+            ->whereDate('event_date', '>=', today())
             ->whereIn('status', array_column(self::PUBLIC_ANNOUNCEMENT_STATUSES, 'value'));
     }
 
     public function isPubliclyAnnounced(): bool
     {
-        return $this->event_date->gte(today())
+        return ! $this->summary_only
+            && $this->event_date->gte(today())
             && in_array($this->status, self::PUBLIC_ANNOUNCEMENT_STATUSES, true);
     }
 
     public function scopeEligibleForPublicSummary(Builder $query): Builder
     {
-        return $query->whereDate('event_date', '<', today())
+        return $query->where(fn (Builder $events): Builder => $events
+            ->whereDate('event_date', '<', today())
+            ->orWhere(fn (Builder $standalone): Builder => $standalone
+                ->where('summary_only', true)
+                ->where('event_date', '<=', now())))
             ->whereIn('status', array_column(self::PUBLIC_SUMMARY_STATUSES, 'value'));
     }
 
     public function isEligibleForPublicSummary(): bool
     {
-        return $this->event_date->lt(today())
+        return ($this->summary_only ? $this->event_date->lte(now()) : $this->event_date->lt(today()))
             && in_array($this->status, self::PUBLIC_SUMMARY_STATUSES, true);
     }
 

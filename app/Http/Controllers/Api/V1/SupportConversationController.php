@@ -5,11 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\SupportConversationResource;
 use App\Http\Resources\Api\V1\SupportMessageResource;
-use App\Models\AdminProAssignment;
+use App\Jobs\SendSupportMessagePush;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
-use App\Services\FcmPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -18,8 +17,6 @@ use Illuminate\Validation\Rule;
 
 class SupportConversationController extends Controller
 {
-    public function __construct(private readonly FcmPushService $pushService) {}
-
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorizeSupportAccess($request);
@@ -52,26 +49,30 @@ class SupportConversationController extends Controller
             'message' => ['required', 'string', 'min:2', 'max:5000'],
         ]);
 
-        $conversation = DB::transaction(function () use ($request, $data): SupportConversation {
+        [$conversation, $message] = DB::transaction(function () use ($request, $data): array {
+            $user = User::query()->lockForUpdate()->findOrFail($request->user()->id);
+            abort_if(SupportConversation::query()->where('user_id', $user->id)->where('status', '!=', 'closed')->count() >= 15,
+                422, 'У вас уже є 15 незакритих звернень. Доповніть наявне звернення або дочекайтеся відповіді.');
+
             $conversation = SupportConversation::query()->create([
-                'user_id' => $request->user()->id,
-                'requester_name' => $request->user()->name,
-                'requester_email' => $request->user()->email,
+                'user_id' => $user->id,
+                'requester_name' => $user->name,
+                'requester_email' => $user->email,
                 'subject' => $data['subject'],
                 'status' => 'open',
                 'last_message_at' => now(),
             ]);
-            $conversation->messages()->create([
-                'user_id' => $request->user()->id,
+            $message = $conversation->messages()->create([
+                'user_id' => $user->id,
                 'sender_type' => 'user',
                 'body' => $data['message'],
             ]);
 
-            return $conversation;
+            return [$conversation, $message];
         });
 
         system_log('create_support_conversation', 'Створено звернення до підтримки: '.$conversation->subject);
-        $this->notifyAdminPro($conversation, 'Нове звернення до підтримки', $request->user()->name.': '.$data['subject']);
+        SendSupportMessagePush::dispatch($message->id, newConversation: true)->afterCommit();
 
         return new SupportConversationResource($this->loadConversation($conversation, $request->user()));
     }
@@ -113,18 +114,7 @@ class SupportConversationController extends Controller
         system_log('create_support_message', ($isAdminPro ? 'Відповідь AdminPro' : 'Повідомлення користувача').
             ' у зверненні #'.$supportConversation->id);
 
-        if ($isAdminPro) {
-            if ($supportConversation->user instanceof User) {
-                $this->pushService->sendToUser(
-                    $supportConversation->user,
-                    'Відповідь служби підтримки',
-                    str($data['message'])->stripTags()->limit(180)->toString(),
-                    ['type' => 'support_message', 'conversation_id' => (string) $supportConversation->id],
-                );
-            }
-        } else {
-            $this->notifyAdminPro($supportConversation, 'Нове повідомлення у підтримці', $supportConversation->subject);
-        }
+        SendSupportMessagePush::dispatch($message->id)->afterCommit();
 
         return new SupportMessageResource($message->load('user:id,name'));
     }
@@ -166,17 +156,5 @@ class SupportConversationController extends Controller
             ->count());
 
         return $conversation;
-    }
-
-    private function notifyAdminPro(SupportConversation $conversation, string $title, string $body): void
-    {
-        $adminProId = AdminProAssignment::currentUserId();
-        $adminPro = $adminProId ? User::query()->find($adminProId) : null;
-        if ($adminPro) {
-            $this->pushService->sendToUser($adminPro, $title, $body, [
-                'type' => 'support_message',
-                'conversation_id' => (string) $conversation->id,
-            ]);
-        }
     }
 }

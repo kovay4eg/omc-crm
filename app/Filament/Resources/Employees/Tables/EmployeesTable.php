@@ -36,6 +36,8 @@ class EmployeesTable
                 Action::make('edit_team_banner')
                     ->label('Редагувати загальне фото')
 
+                    ->visible(fn (): bool => auth()->user()?->isAdmin() === true)
+
                     ->form([
 
                         FileUpload::make('team_banner')
@@ -108,6 +110,8 @@ class EmployeesTable
 
                     ->action(function ($data) {
 
+                        abort_unless(auth()->user()?->isAdmin(), 403);
+
                         $settings = SiteSetting::first();
 
                         if (! $settings) {
@@ -127,6 +131,8 @@ class EmployeesTable
 
                 Action::make('manage_positions')
                     ->label('Редагувати посади')
+
+                    ->visible(fn (): bool => auth()->user()?->isAdmin() === true)
 
                     ->mountUsing(function ($form) {
 
@@ -155,6 +161,8 @@ class EmployeesTable
                     ])
 
                     ->action(function ($data) {
+
+                        abort_unless(auth()->user()?->isAdmin(), 403);
 
                         $ids = [];
 

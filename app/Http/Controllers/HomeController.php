@@ -49,7 +49,7 @@ class HomeController extends Controller
         $eventSummaries = EventSummary::query()
             ->with([
                 'event',
-                'images',
+                'firstGalleryImage',
             ])
             ->publiclyVisible()
             ->get()

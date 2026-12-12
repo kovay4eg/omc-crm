@@ -8,7 +8,7 @@
         </div>
 
         @php
-            $events = \App\Models\Event::get()->map(function ($event) {
+            $events = \App\Models\Event::withoutSummaryOnly()->get()->map(function ($event) {
                 $start = \Carbon\Carbon::parse($event->event_date);
 
                 return [

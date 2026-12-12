@@ -123,11 +123,16 @@ class AuthenticationTest extends TestCase
 
     public function test_user_can_prepare_and_confirm_two_factor_authentication(): void
     {
-        $user = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create([
+            'role' => 'admin',
+            'password' => 'secret-password',
+        ]);
         $token = $user->createToken('Test phone')->plainTextToken;
         $headers = ['Authorization' => 'Bearer '.$token];
 
-        $this->postJson('/api/v1/auth/two-factor/prepare', [], $headers)
+        $this->postJson('/api/v1/auth/two-factor/prepare', [
+            'password' => 'secret-password',
+        ], $headers)
             ->assertOk()
             ->assertJsonStructure(['data' => ['secret', 'uri']]);
 
@@ -139,6 +144,84 @@ class AuthenticationTest extends TestCase
             ->assertJsonCount(10, 'data.recovery_codes');
 
         $this->assertTrue($user->fresh()->hasTwoFactorEnabled());
+    }
+
+    public function test_two_factor_enrollment_requires_the_current_password(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'admin',
+            'password' => 'secret-password',
+        ]);
+        $token = $user->createToken('Test phone')->plainTextToken;
+        $headers = ['Authorization' => 'Bearer '.$token];
+
+        $this->postJson('/api/v1/auth/two-factor/prepare', [], $headers)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+
+        $this->postJson('/api/v1/auth/two-factor/prepare', [
+            'password' => 'wrong-password',
+        ], $headers)->assertUnprocessable();
+
+        $this->assertFalse($user->fresh()->twoFactorAuth()->exists());
+    }
+
+    public function test_two_factor_confirmation_without_preparation_is_rejected_cleanly(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $token = $user->createToken('Test phone')->plainTextToken;
+
+        $this->postJson('/api/v1/auth/two-factor/confirm', [
+            'code' => '123456',
+        ], ['Authorization' => 'Bearer '.$token])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Спочатку підтвердьте пароль і почніть налаштування 2FA.');
+    }
+
+    public function test_only_the_token_that_prepared_the_current_secret_can_confirm_two_factor(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'admin',
+            'password' => 'secret-password',
+        ]);
+        $firstToken = $user->createToken('First phone')->plainTextToken;
+        $secondToken = $user->createToken('Second phone')->plainTextToken;
+        $firstHeaders = ['Authorization' => 'Bearer '.$firstToken];
+        $secondHeaders = ['Authorization' => 'Bearer '.$secondToken];
+
+        $this->postJson('/api/v1/auth/two-factor/prepare', [
+            'password' => 'secret-password',
+        ], $firstHeaders)->assertOk();
+
+        $this->postJson('/api/v1/auth/two-factor/prepare', [
+            'password' => 'secret-password',
+        ], $secondHeaders)->assertOk();
+
+        $currentCode = $user->fresh()->makeTwoFactorCode();
+
+        $this->postJson('/api/v1/auth/two-factor/confirm', [
+            'code' => $currentCode,
+        ], $firstHeaders)
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Підтвердьте пароль і почніть налаштування 2FA заново на цьому пристрої.');
+
+        $this->postJson('/api/v1/auth/two-factor/confirm', [
+            'code' => $currentCode,
+        ], $secondHeaders)->assertOk();
+    }
+
+    public function test_confirm_cannot_reveal_recovery_codes_after_two_factor_is_enabled(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $user->createTwoFactorAuth();
+        $user->enableTwoFactorAuth();
+        $token = $user->createToken('Test phone')->plainTextToken;
+
+        $this->postJson('/api/v1/auth/two-factor/confirm', [
+            'code' => $user->makeTwoFactorCode(),
+        ], ['Authorization' => 'Bearer '.$token])
+            ->assertUnprocessable()
+            ->assertJsonMissingPath('data.recovery_codes');
     }
 
     public function test_user_without_crm_role_cannot_log_in(): void

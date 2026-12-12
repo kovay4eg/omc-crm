@@ -50,6 +50,8 @@ class FooterSettings extends Page implements HasForms
                 FileUpload::make('partner_logos')
                     ->label('Логотипи партнерів або спонсорів')
                     ->image()
+                    ->maxSize(5120)
+                    ->rule('dimensions:max_width=2500,max_height=2500')
                     ->previewable(false)
                     ->multiple()
                     ->reorderable()

@@ -16,14 +16,17 @@ final class PartnerLogoOptimizer
             return false;
         }
 
-        $source = @file_get_contents($location['absolute_path']);
-        $details = $source === false ? false : @getimagesizefromstring($source);
+        $filename = $location['absolute_path'];
+        $size = @filesize($filename);
+        $details = $size !== false && $size <= 5 * 1024 * 1024 ? @getimagesize($filename) : false;
 
-        if ($source === false || $details === false || ! in_array($details[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
+        if ($details === false || $details[0] > 2500 || $details[1] > 2500 || $details[0] * $details[1] > 4_000_000
+            || ! in_array($details[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
             return false;
         }
 
-        $image = @imagecreatefromstring($source);
+        $source = @file_get_contents($filename, length: (5 * 1024 * 1024) + 1);
+        $image = $source !== false && strlen($source) <= 5 * 1024 * 1024 ? @imagecreatefromstring($source) : false;
 
         if ($image === false) {
             return false;

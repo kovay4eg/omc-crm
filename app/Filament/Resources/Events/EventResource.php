@@ -29,6 +29,7 @@ class EventResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->withoutSummaryOnly()
             ->whereDate('event_date', '>=', today())
             ->orderBy('event_date');
     }

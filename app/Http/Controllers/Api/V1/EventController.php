@@ -32,6 +32,7 @@ class EventController extends Controller
         ]);
 
         $query = Event::query()
+            ->withoutSummaryOnly()
             ->with('user:id,name')
             ->withCount('registrations')
             ->when($filters['search'] ?? null, fn ($query, $search) => $query

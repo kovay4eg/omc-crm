@@ -48,7 +48,7 @@
         </div>
 
         @php
-            $events = \App\Models\Event::with(['user','registrations'])->get()->map(function ($event) {
+            $events = \App\Models\Event::withoutSummaryOnly()->with(['user','registrations'])->get()->map(function ($event) {
 
                 $start = \Carbon\Carbon::parse($event->event_date);
 

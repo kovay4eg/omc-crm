@@ -19,8 +19,10 @@ class AdminProMailAttachmentController extends Controller
             'inline' => ['nullable', 'boolean'],
         ]);
         $attachment = $mailbox->attachment($uid, $part, $data['folder'] ?? 'inbox');
-        $previewable = str_starts_with($attachment['mime_type'], 'image/')
-            || in_array($attachment['mime_type'], ['application/pdf', 'text/plain', 'text/csv'], true);
+        $previewable = in_array($attachment['mime_type'], [
+            'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif',
+            'application/pdf', 'text/plain', 'text/csv',
+        ], true);
         $inline = (bool) ($data['inline'] ?? false) && $previewable;
         $disposition = $inline ? ResponseHeaderBag::DISPOSITION_INLINE : ResponseHeaderBag::DISPOSITION_ATTACHMENT;
         $fallback = trim(Str::ascii($attachment['name'])) ?: 'attachment.bin';
@@ -30,6 +32,7 @@ class AdminProMailAttachmentController extends Controller
             'Cache-Control' => 'no-store, private',
             'Pragma' => 'no-cache',
             'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "sandbox; default-src 'none'; frame-ancestors 'none'",
         ]);
         $response->headers->set(
             'Content-Disposition',

@@ -1,0 +1,21 @@
+[Unit]
+Description=OMC CRM Laravel queue worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=omcpl1081
+WorkingDirectory=/home/omc.pl.ua/public_html
+# Verify that this PHP CLI matches the production application's supported version and extensions.
+ExecStart=/usr/bin/php artisan queue:work --sleep=3 --timeout=55 --tries=2 --memory=128 --max-time=3600
+Restart=always
+RestartSec=5
+TimeoutStopSec=70
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

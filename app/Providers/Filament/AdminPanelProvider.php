@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\MultiFactor\LaragearTwoFactorAuthentication;
 use App\Filament\Pages\AdminProMail;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\FooterSettings;
@@ -69,6 +70,9 @@ class AdminPanelProvider extends PanelProvider
             ])
 
             ->login()
+            ->multiFactorAuthentication([
+                LaragearTwoFactorAuthentication::make(),
+            ])
 
             ->renderHook(
                 'panels::body.start',

@@ -191,29 +191,36 @@
         @if ($eventSummaries->isNotEmpty())
             <div class="row g-4">
                 @foreach ($eventSummaries as $summary)
+                    @php
+                        $standalone = $summary->event->summary_only;
+                        $cover = $standalone
+                            ? \App\Support\MediaUrl::storage($summary->smm_image ?: $summary->firstGalleryImage?->image)
+                            : ($summary->event->image ? route('events.image', ['event' => $summary->event]) : null);
+                    @endphp
                     <div class="col-12 col-md-6 col-lg-4">
                         <article class="event-summary-card">
-                            <div class="event-summary-card-poster">
-                                @if ($summary->event->image)
-                                    <img
-                                        src="{{ route('events.image', ['event' => $summary->event]) }}"
-                                        alt="Афіша заходу {{ $summary->event->title }}"
-                                    >
-                                @else
-                                    <div class="event-summary-card-placeholder">Афіша заходу</div>
-                                @endif
-                            </div>
+                            @if ($cover || ! $standalone)
+                                <div class="event-summary-card-poster">
+                                    @if ($cover)
+                                        <img src="{{ $cover }}" alt="{{ $standalone ? 'Фото із заходу' : 'Афіша заходу' }} {{ $summary->event->title }}">
+                                    @else
+                                        <div class="event-summary-card-placeholder">Афіша заходу</div>
+                                    @endif
+                                </div>
+                            @endif
 
                             <div class="event-summary-card-body">
                                 <h3 class="event-summary-card-title">{{ $summary->event->title }}</h3>
 
                                 <p class="event-summary-card-description">
-                                    {{ \Illuminate\Support\Str::limit($summary->event->description, 150) }}
+                                    {{ \Illuminate\Support\Str::limit($standalone ? $summary->summary : $summary->event->description, 150) }}
                                 </p>
 
                                 <div class="event-summary-card-meta">
                                     <span>▣ {{ $summary->event->event_date->format('d.m.Y') }}</span>
-                                    <span>◷ {{ $summary->event->event_date->format('H:i') }}</span>
+                                    @unless ($standalone)
+                                        <span>◷ {{ $summary->event->event_date->format('H:i') }}</span>
+                                    @endunless
                                 </div>
 
                                 <a

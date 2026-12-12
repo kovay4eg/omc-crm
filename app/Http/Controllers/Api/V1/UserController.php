@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\AdminProAssignment;
 use App\Models\User;
+use App\Services\CrmUserSecurityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -13,6 +14,8 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
+    public function __construct(private readonly CrmUserSecurityService $userSecurity) {}
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorizeAdmin($request);
@@ -45,26 +48,22 @@ class UserController extends Controller
     public function update(Request $request, User $user): UserResource
     {
         $this->authorizeAdmin($request);
-        abort_if($user->isAdminPro(), 403, 'Обліковий запис AdminPro змінюється лише через його профіль.');
         $data = $request->validate($this->rules($user));
         if (blank($data['password'] ?? null)) {
             unset($data['password']);
         }
-        $user->update($data);
+        $user = $this->userSecurity->update($request->user(), $user, $data);
         system_log('update_user', 'Оновлено користувача CRM: '.$user->email);
 
-        return new UserResource($user->refresh());
+        return new UserResource($user);
     }
 
     public function destroy(Request $request, User $user): JsonResponse
     {
         $this->authorizeAdmin($request);
-        abort_if($user->isAdminPro(), 403, 'Обліковий запис AdminPro не можна видалити.');
-        abort_if($request->user()->is($user), 422, 'Не можна видалити власний обліковий запис.');
-        abort_if($user->isAdmin() && User::query()->where('role', 'admin')->count() <= 1, 422, 'Не можна видалити останнього адміністратора.');
 
         $email = $user->email;
-        $user->delete();
+        $this->userSecurity->delete($request->user(), $user);
         system_log('delete_user', 'Видалено користувача CRM: '.$email);
 
         return response()->json(['message' => 'Користувача видалено.']);

@@ -16,13 +16,14 @@ class EventSummariesTable
             ->columns([
                 TextColumn::make('title')
                     ->label('Захід')
+                    ->description(fn (Event $record): ?string => $record->summary_only ? 'Без анонсу' : null)
                     ->searchable()
                     ->sortable()
                     ->wrap(),
 
                 TextColumn::make('event_date')
                     ->label('Дата проведення')
-                    ->dateTime('d.m.Y H:i')
+                    ->dateTime(fn (Event $record): string => $record->summary_only ? 'd.m.Y' : 'd.m.Y H:i')
                     ->sortable(),
 
                 TextColumn::make('summary_status')

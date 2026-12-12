@@ -29,7 +29,7 @@ Route::get('/firebase-messaging-sw.js', FirebaseMessagingServiceWorkerController
 Route::middleware('auth')->put('/admin/admin-pro/mail/push-device', [AdminProWebPushController::class, 'store'])
     ->name('admin-pro.mail.push-device');
 
-Route::middleware('auth')->get('/admin/admin-pro/mail/messages/{uid}/attachments/{part}', AdminProMailAttachmentController::class)
+Route::middleware(['auth', 'throttle:crm-sensitive-mail'])->get('/admin/admin-pro/mail/messages/{uid}/attachments/{part}', AdminProMailAttachmentController::class)
     ->whereNumber('uid')
     ->where('part', '[0-9]+(?:\.[0-9]+)*')
     ->name('admin-pro.mail.attachment');

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\EventSummaries\Schemas;
 
 use App\Models\Event;
 use App\Models\EventSummary;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
@@ -14,24 +15,47 @@ use Filament\Schemas\Schema;
 
 class EventSummaryForm
 {
-    public static function configure(Schema $schema): Schema
+    public static function configure(Schema $schema, bool $creatingStandalone = false): Schema
     {
         return $schema
             ->components([
                 Section::make('Дані заходу')
-                    ->description('Ці поля беруться з івенту та не редагуються на сторінці підсумку.')
+                    ->description('Ці поля беруться з анонсу та не редагуються на сторінці підсумку.')
+                    ->hidden(fn (?Event $record): bool => $creatingStandalone || $record?->summary_only === true)
                     ->schema([
                         Placeholder::make('event_title')
                             ->label('Назва заходу')
                             ->content(fn (?Event $record): string => $record?->title ?? '—'),
 
-                        Placeholder::make('event_date')
+                        Placeholder::make('event_date_display')
                             ->label('Дата проведення')
                             ->content(fn (?Event $record): string => $record?->event_date?->format('d.m.Y H:i') ?? '—'),
 
                         Placeholder::make('event_description')
                             ->label('Опис заходу')
                             ->content(fn (?Event $record): string => $record?->description ?? '—')
+                            ->columnSpanFull(),
+                    ])
+                    ->columns(2)
+                    ->columnSpanFull(),
+
+                Section::make('Дані заходу без анонсу')
+                    ->description('Заповніть дані про захід, який уже відбувся. Анонс і форма реєстрації не створюються.')
+                    ->visible(fn (?Event $record): bool => $creatingStandalone || $record?->summary_only === true)
+                    ->schema([
+                        TextInput::make('title')
+                            ->label('Назва заходу')
+                            ->required()
+                            ->maxLength(255),
+
+                        DatePicker::make('event_date')
+                            ->label('Дата проведення')
+                            ->maxDate(fn () => today())
+                            ->required(),
+
+                        Textarea::make('description')
+                            ->label('Коротко про захід')
+                            ->rows(3)
                             ->columnSpanFull(),
                     ])
                     ->columns(2)
@@ -69,12 +93,16 @@ class EventSummaryForm
                             ->columnSpanFull(),
 
                         FileUpload::make('smm_image')
-                            ->label('Обкладинка для посилання')
+                            ->label(fn ($livewire): string => $creatingStandalone || $livewire->getRecord()?->summary_only === true
+                                ? 'Обкладинка підсумку'
+                                : 'Обкладинка для посилання')
                             ->image()
                             ->disk('public')
                             ->visibility('public')
                             ->directory('smm/summaries')
-                            ->helperText('Рекомендований розмір: 1200 × 630 px. Якщо не додавати, буде використано фото заходу.')
+                            ->helperText(fn ($livewire): string => $creatingStandalone || $livewire->getRecord()?->summary_only === true
+                                ? 'Необов’язково. Якщо не додати обкладинку, буде використано перше фото з галереї.'
+                                : 'Рекомендований розмір: 1200 × 630 px. Якщо не додавати, буде використано фото заходу.')
                             ->columnSpanFull(),
 
                     ])

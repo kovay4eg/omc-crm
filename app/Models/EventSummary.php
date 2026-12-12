@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class EventSummary extends Model
 {
@@ -45,6 +46,11 @@ class EventSummary extends Model
     {
         return $this->hasMany(EventSummaryImage::class)
             ->orderBy('sort_order');
+    }
+
+    public function firstGalleryImage(): HasOne
+    {
+        return $this->hasOne(EventSummaryImage::class)->ofMany(['sort_order' => 'min', 'id' => 'min']);
     }
 
     public function histories(): HasMany

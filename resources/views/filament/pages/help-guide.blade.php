@@ -104,6 +104,7 @@
                 <a href="#team">Працівники</a>
                 <a href="#documents">Документи</a>
                 <a href="#holiday">Святкове оформлення</a>
+                <a href="#security">Безпека входу</a>
                 <a href="#help">Якщо щось не так</a>
             </nav>
         </section>
@@ -158,10 +159,14 @@
         </section>
 
         <section id="summaries" class="omc-guide__section">
-            <div class="omc-guide__section-heading"><span class="guide-icon">📝</span><div><h2>Підсумки заходів</h2><p>Меню: «Підсумки заходів». Тут лише заходи, що вже відбулися.</p></div></div>
+            <div class="omc-guide__section-heading"><span class="guide-icon">📝</span><div><h2>Підсумки заходів</h2><p>Меню: «Підсумки заходів». Тут можна оформити підсумок з анонсу або без нього.</p></div></div>
             <div class="omc-guide__grid">
-                <article class="omc-guide__card"><div class="omc-guide__card-body"><h3>Що робити після заходу</h3><ul class="omc-guide__list"><li>Знайди захід у списку та відкрий його.</li><li>Напиши <b>текст підсумку</b>: що відбулося, хто взяв участь, результати або головні враження.</li><li>Додай одразу кілька фото у блоці «Фотогалерея». Це поле необов’язкове.</li><li>Спочатку обери <span class="guide-status guide-status--draft">Чернетка</span> — її бачить лише команда. Кнопка «Попередній перегляд» допоможе перевірити сторінку.</li><li>Коли все готово, зміни стан на <span class="guide-status guide-status--published">Опубліковано</span> і збережи. Тоді підсумок з’явиться на сайті.</li></ul><div class="omc-guide__hint">Історія створення, редагування та публікації зберігається автоматично разом з автором зміни.</div></div></article>
+                <article class="omc-guide__card"><div class="omc-guide__card-body"><h3>Підсумок заходу, який був в анонсах</h3><ul class="omc-guide__list"><li>Відкрий <b>«Підсумки заходів»</b> і знайди потрібний минулий захід.</li><li>У його рядку натисни <b>«Створити підсумок»</b> або <b>«Редагувати підсумок»</b>.</li><li>Заповни <b>«Текст підсумку»</b>, обери стан і, за потреби, додай обкладинку та фото.</li><li>Натисни <b>«Зберегти»</b>. Назва, дата й опис уже беруться з анонсу та на цій сторінці не змінюються.</li></ul><div class="omc-guide__hint">Історія створення, редагування та публікації зберігається автоматично разом з автором зміни.</div></div></article>
                 <aside class="omc-guide__card"><div class="guide-window"><div class="guide-window__top"><i class="guide-window__dot"></i><i class="guide-window__dot"></i><i class="guide-window__dot"></i><span class="guide-window__title">Підсумок заходу</span></div><div class="guide-field guide-field--long">Текст підсумку *</div><div class="guide-field">Стан: Чернетка</div><div class="guide-gallery"><span></span><span></span><span></span></div><span class="guide-button">ЗБЕРЕГТИ</span></div></aside>
+            </div>
+            <div class="omc-guide__grid" style="margin-top:1rem">
+                <article class="omc-guide__card"><div class="omc-guide__card-body"><h3>Створити окремий підсумок без анонсу</h3><ul class="omc-guide__list"><li>Відкрий <b>«Підсумки заходів»</b> → натисни <b>«Створити підсумок без анонсу»</b>.</li><li>У блоці <b>«Дані заходу без анонсу»</b> заповни назву, дату проведення та короткий опис.</li><li>У блоці <b>«Підсумок заходу»</b> додай текст, обери стан, за потреби завантаж обкладинку й фото.</li><li>Натисни <b>«Зберегти підсумок»</b>. Анонс і форма реєстрації не створюються: матеріал потрапляє лише до підсумків.</li></ul><div class="omc-guide__hint">Ця дія доступна тим самим ролям, що й звичайні підсумки: адміністратору, редактору та контент-мейкеру.</div></div></article>
+                <article class="omc-guide__card"><div class="omc-guide__card-body"><h3>Чернетка, публікація та фото</h3><ul class="omc-guide__list"><li><span class="guide-status guide-status--draft">Чернетка</span> не показується відвідувачам. Після першого збереження перевір її кнопкою <b>«Попередній перегляд»</b>.</li><li><span class="guide-status guide-status--published">Опубліковано</span> показує підсумок на сайті після збереження. Щоб тимчасово прибрати його, поверни стан <b>«Чернетка»</b>.</li><li>У <b>«Фотогалереї»</b> можна вибрати одразу кілька фото, максимум 30, а потім перетягнути їх у потрібному порядку.</li><li>Обкладинка необов’язкова. Для підсумку без анонсу, якщо її не додати, сайт використає перше фото з галереї.</li></ul></div></article>
             </div>
         </section>
 
@@ -212,6 +217,18 @@
                 <article class="omc-guide__card"><div class="omc-guide__card-body"><h3>Два прості перемикачі</h3><ul class="omc-guide__list"><li><b>«Святкові логотипи»</b> вмикає автоматичну тематичну оздобу логотипа у визначені святкові дні. Поза цими датами сайт показує звичайний логотип.</li><li>Наведи курсор на святковий логотип — з’явиться привітання від Полтавського обласного молодіжного центру.</li><li><b>«Гірлянда і сніг»</b> окремо вмикає легку гірлянду під шапкою та декоративний сніг на всіх публічних сторінках.</li><li>Сніг не перекриває кнопки й не заважає натисканням. Для користувачів із вимкненими анімаціями рух снігу автоматично не запускається.</li></ul><div class="omc-guide__hint">Зміна застосовується одразу після натискання кнопки. Онови відкриту сторінку сайту, щоб побачити результат.</div></div></article>
                 <aside class="omc-guide__card"><div class="guide-window"><div class="guide-window__top"><i class="guide-window__dot"></i><i class="guide-window__dot"></i><i class="guide-window__dot"></i><span class="guide-window__title">Святкове оформлення</span></div><span class="guide-toggle">✨ Святкові логотипи</span><span class="guide-toggle">❄️ Гірлянда і сніг</span><div class="guide-file">Лише для AdminPro</div></div></aside>
             </div>
+        </section>
+
+        <section id="security" class="omc-guide__section">
+            <div class="omc-guide__section-heading"><span class="guide-icon">🔐</span><div><h2>Безпека входу та 2FA</h2><p>Одноразові коди захищають і веб-адмінку, і мобільний ОМЦ CRM.</p></div></div>
+            <div class="omc-guide__grid">
+                <article class="omc-guide__card"><div class="omc-guide__card-body"><h3>Вхід у веб-адмінку з уже увімкненою 2FA</h3><ul class="omc-guide__list"><li>Введи email і пароль на сторінці входу.</li><li>На наступному кроці <b>«Застосунок-автентифікатор»</b> введи актуальний 6-значний код.</li><li>Якщо телефон недоступний, у це саме поле можна вставити <b>один невикористаний резервний код</b>.</li><li>Кожен резервний код одноразовий. Не надсилай коди іншим людям і не зберігай їх у спільному чаті.</li></ul><div class="omc-guide__warning">Якщо немає ані застосунку-автентифікатора, ані резервних кодів, звернися до AdminPro. Не створюй новий обліковий запис замість відновлення доступу.</div></div></article>
+                <article class="omc-guide__card"><div class="omc-guide__card-body"><h3>Нове налаштування 2FA в мобільному ОМЦ CRM</h3><ul class="omc-guide__list"><li>Відкрий <b>«Профіль» → «Двофакторна автентифікація»</b>.</li><li>Натисни <b>«Налаштувати 2FA»</b> і введи свій <b>поточний пароль</b>. Лише після перевірки застосунок покаже секретний QR-код.</li><li>Відскануй QR-код у Google Authenticator, 2FAS, Authy або іншому TOTP-застосунку.</li><li>Введи 6-значний код у ОМЦ CRM, підтвердь увімкнення та обов’язково збережи видані резервні коди.</li></ul><div class="omc-guide__hint">Якщо застосунок не просить поточний пароль перед QR-кодом, онови ОМЦ CRM до актуальної версії.</div></div></article>
+            </div>
+
+            @if (config('crm_geo.enabled'))
+                <div class="omc-guide__card" style="margin-top:1rem"><div class="omc-guide__card-body"><h3>Доступ до CRM за регіоном</h3><ul class="omc-guide__list"><li>Географічне обмеження діє для адмін-панелі та мобільного ОМЦ CRM; публічний сайт залишається доступним відвідувачам.</li><li>Якщо бачиш повідомлення <b>«Доступ до CRM недоступний із цієї мережі»</b>, вимкни сторонній VPN або проксі та повтори вхід зі своєї звичайної захищеної мережі.</li><li>Якщо ти перебуваєш у робочому регіоні, але доступ не відновився, передай AdminPro текст помилки й назву мережі. Не надсилай пароль, код 2FA чи резервні коди.</li></ul></div></div>
+            @endif
         </section>
 
         <section id="help" class="omc-guide__section">

@@ -5,10 +5,11 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
+use App\Models\AdminProAssignment;
 use App\Models\User;
 use App\Services\AdminProMailAccessService;
+use App\Services\CrmUserSecurityService;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -16,6 +17,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class UserResource extends Resource
 {
@@ -38,12 +40,26 @@ class UserResource extends Resource
 
     public static function canEdit($record): bool
     {
-        return auth()->user()?->getActiveRole() === 'admin';
+        return auth()->user()?->getActiveRole() === 'admin'
+            && $record instanceof User
+            && ! $record->isAdminPro();
     }
 
     public static function canDelete($record): bool
     {
-        return auth()->user()?->getActiveRole() === 'admin';
+        $actor = auth()->user();
+
+        return $actor instanceof User
+            && $record instanceof User
+            && app(CrmUserSecurityService::class)->canDelete($actor, $record);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $adminProId = AdminProAssignment::currentUserId();
+
+        return parent::getEloquentQuery()
+            ->when($adminProId, fn (Builder $query): Builder => $query->whereKeyNot($adminProId));
     }
 
     public static function form(Schema $schema): Schema
@@ -92,6 +108,13 @@ class UserResource extends Resource
             ])
             ->actions([
                 EditAction::make(),
+                Action::make('delete_user')
+                    ->label('Видалити')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn (User $record): bool => static::canDelete($record))
+                    ->action(fn (User $record) => app(CrmUserSecurityService::class)->delete(auth()->user(), $record)),
                 Action::make('toggle_mail_access')
                     ->label(fn (User $record): string => $record->canAccessAdminProMail() ? 'Забрати пошту' : 'Надати пошту')
                     ->icon(fn (User $record): string => $record->canAccessAdminProMail() ? 'heroicon-o-lock-closed' : 'heroicon-o-envelope')
@@ -110,9 +133,7 @@ class UserResource extends Resource
                         );
                     }),
             ])
-            ->bulkActions([
-                DeleteBulkAction::make(),
-            ]);
+            ->bulkActions([]);
     }
 
     public static function getPages(): array

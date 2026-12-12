@@ -19,12 +19,13 @@ class StatsOverview extends BaseWidget
         $onlineSince = now('Europe/Kyiv')->subMinutes(5);
 
         return [
-            Stat::make('Всього заходів', Event::count())
+            Stat::make('Всього заходів', Event::withoutSummaryOnly()->count())
                 ->description('Усі записи')
                 ->icon('heroicon-o-calendar')
                 ->color('primary'),
 
             Stat::make('Актуальні заходи', Event::query()
+                ->withoutSummaryOnly()
                 ->whereDate('event_date', '>=', $today)
                 ->whereIn('status', [EventStatus::Published->value, EventStatus::Rescheduled->value])
                 ->count())
@@ -32,7 +33,7 @@ class StatsOverview extends BaseWidget
                 ->icon('heroicon-o-check-circle')
                 ->color('success'),
 
-            Stat::make('Чернетки заходів', Event::where('status', EventStatus::Draft->value)->count())
+            Stat::make('Чернетки заходів', Event::withoutSummaryOnly()->where('status', EventStatus::Draft->value)->count())
                 ->description('Не опубліковані')
                 ->icon('heroicon-o-pencil-square')
                 ->color('warning'),

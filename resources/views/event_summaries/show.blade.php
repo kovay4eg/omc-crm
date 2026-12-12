@@ -18,6 +18,10 @@
             ?: $summarySmmSettings?->smm_image
             ?: $summarySmmSettings?->banner_image
             ?: $summarySmmSettings?->logo;
+        $standalone = $summary->event->summary_only;
+        $cover = $standalone
+            ? \App\Support\MediaUrl::storage($summary->smm_image ?: $summary->images->first()?->image)
+            : ($summary->event->image ? route('events.image', ['event' => $summary->event]) : null);
     @endphp
     <x-social-meta
         :title="$summarySmmTitle"
@@ -39,6 +43,7 @@
         .summary-title { position: relative; z-index: 1; margin: 0 0 36px; color: #2d35c8; font-size: clamp(24px, 3vw, 36px); font-weight: 800; text-transform: uppercase; }
         .summary-preview-note { position: relative; z-index: 2; display: inline-block; margin-bottom: 20px; padding: 9px 14px; border-radius: 999px; background: #fff1bf; color: #734f00; font-size: 14px; font-weight: 700; }
         .summary-event-card { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.5fr); overflow: hidden; border-radius: 20px; background: #e9e9ff; }
+        .summary-event-card--text-only { grid-template-columns: 1fr; }
         .summary-event-poster { align-self: start; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; background: #d8d9f1; }
         .summary-event-poster-image { display: block; width: 100%; height: 100%; object-fit: cover; }
         .summary-event-placeholder { display: grid; width: 100%; height: 100%; place-items: center; color: #6870bf; font-weight: 700; text-transform: uppercase; }
@@ -77,22 +82,28 @@
 
             <h2 class="summary-title">Підсумки заходів</h2>
 
-            <article class="summary-event-card">
-                <div class="summary-event-poster">
-                    @if ($summary->event->image)
-                        <img class="summary-event-poster-image" src="{{ route('events.image', ['event' => $summary->event]) }}" alt="Афіша заходу {{ $summary->event->title }}">
-                    @else
-                        <div class="summary-event-placeholder">Афіша заходу</div>
-                    @endif
-                </div>
+            <article @class(['summary-event-card', 'summary-event-card--text-only' => $standalone && ! $cover])>
+                @if ($cover || ! $standalone)
+                    <div class="summary-event-poster">
+                        @if ($cover)
+                            <img class="summary-event-poster-image" src="{{ $cover }}" alt="{{ $standalone ? 'Фото із заходу' : 'Афіша заходу' }} {{ $summary->event->title }}">
+                        @else
+                            <div class="summary-event-placeholder">Афіша заходу</div>
+                        @endif
+                    </div>
+                @endif
 
                 <div class="summary-event-content">
                     <h1>{{ $summary->event->title }}</h1>
-                    <p>{{ $summary->event->description }}</p>
+                    @if (filled($summary->event->description))
+                        <p>{{ $summary->event->description }}</p>
+                    @endif
 
                     <div class="summary-event-meta">
                         <span>▣ {{ $summary->event->event_date->format('d.m.Y') }}</span>
-                        <span>◷ {{ $summary->event->event_date->format('H:i') }}</span>
+                        @unless ($standalone)
+                            <span>◷ {{ $summary->event->event_date->format('H:i') }}</span>
+                        @endunless
                     </div>
                 </div>
             </article>

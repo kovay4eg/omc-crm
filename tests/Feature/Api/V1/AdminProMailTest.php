@@ -303,6 +303,26 @@ class AdminProMailTest extends TestCase
             ->assertSee('%PDF-test%', false);
     }
 
+    public function test_svg_mail_attachments_are_download_only(): void
+    {
+        $adminPro = User::factory()->create(['role' => 'admin']);
+        AdminProAssignment::transferTo($adminPro);
+
+        $this->mock(AdminProMailboxService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('attachment')->with(20, '2', 'inbox')->once()->andReturn([
+                'name' => 'illustration.svg',
+                'mime_type' => 'image/svg+xml',
+                'content' => '<svg xmlns="http://www.w3.org/2000/svg"/>',
+            ]);
+        });
+
+        $this->actingAs($adminPro)->get(route('admin-pro.mail.attachment', [
+            'uid' => 20, 'part' => '2', 'inline' => 1,
+        ]))->assertOk()
+            ->assertHeader('Content-Disposition', 'attachment; filename=illustration.svg')
+            ->assertHeader('Content-Security-Policy', "sandbox; default-src 'none'; frame-ancestors 'none'");
+    }
+
     public function test_admin_pro_can_register_a_private_web_push_device(): void
     {
         $adminPro = User::factory()->create(['role' => 'admin']);

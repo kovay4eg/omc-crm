@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\EventSummaries;
 
-use App\Enums\EventStatus;
+use App\Filament\Resources\EventSummaries\Pages\CreateEventSummary;
 use App\Filament\Resources\EventSummaries\Pages\EditEventSummary;
 use App\Filament\Resources\EventSummaries\Pages\ListEventSummaries;
 use App\Filament\Resources\EventSummaries\Schemas\EventSummaryForm;
@@ -36,11 +36,7 @@ class EventSummaryResource extends Resource
             ->with([
                 'summary.author',
             ])
-            ->whereDate('event_date', '<', today())
-            ->whereIn('status', [
-                EventStatus::Published->value,
-                EventStatus::Rescheduled->value,
-            ])
+            ->eligibleForPublicSummary()
             ->orderByDesc('event_date');
     }
 
@@ -55,16 +51,12 @@ class EventSummaryResource extends Resource
 
     public static function canCreate(): bool
     {
-        return false;
+        return static::canViewAny();
     }
 
     public static function canEdit(Model $record): bool
     {
-        return in_array(auth()->user()?->getActiveRole(), [
-            'admin',
-            'editor',
-            'content',
-        ]);
+        return static::canViewAny();
     }
 
     public static function canDelete(Model $record): bool
@@ -86,6 +78,7 @@ class EventSummaryResource extends Resource
     {
         return [
             'index' => ListEventSummaries::route('/'),
+            'create' => CreateEventSummary::route('/create'),
             'edit' => EditEventSummary::route('/{record}/edit'),
         ];
     }

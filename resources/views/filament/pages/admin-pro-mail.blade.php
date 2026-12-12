@@ -442,7 +442,7 @@
 
             <section class="omc-mail__panel omc-mail__mailbox">
                 <div class="omc-mail__toolbar">
-                    <input type="search" wire:model.live.debounce.400ms="search" placeholder="Пошук листів"
+                    <input type="search" wire:model.live.debounce.750ms="search" maxlength="160" placeholder="Пошук листів" title="Пошук серед останніх {{ \App\Services\AdminProMailboxService::SEARCH_WINDOW }} листів у папці"
                         class="omc-mail__search" aria-label="Пошук листів" />
                     <x-filament::icon-button icon="heroicon-o-arrow-path" label="Оновити" wire:click="refreshMailbox" />
                 </div>

@@ -16,6 +16,7 @@ class SyncGoogleRegistrations extends Command
     public function handle(GoogleSheetsRegistrationService $sheets): int
     {
         $events = Event::query()
+            ->withoutSummaryOnly()
             ->with('googleSyncUser')
             ->where('registration_type', 'external')
             ->whereNotNull('google_sheet_url')

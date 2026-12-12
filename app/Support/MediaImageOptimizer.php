@@ -38,6 +38,12 @@ final class MediaImageOptimizer
         $sourceWidth = (int) $details[0];
         $sourceHeight = (int) $details[1];
 
+        // Keep original media available without allocating a very large GD bitmap.
+        if ($sourceWidth < 1 || $sourceHeight < 1 || $sourceWidth > 6000 || $sourceHeight > 6000
+            || $sourceWidth * $sourceHeight > 12_000_000) {
+            return $path;
+        }
+
         if (
             $type === IMAGETYPE_WEBP
             && $sourceWidth <= $maxWidth

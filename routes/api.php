@@ -25,6 +25,7 @@ use App\Http\Controllers\GoogleController;
 use App\Http\Controllers\MaintenanceGameScoreController;
 use App\Http\Middleware\EnsureCrmApiAccess;
 use App\Http\Middleware\EnsureFrontendIsAvailable;
+use App\Http\Middleware\EnsureRegularEvent;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -48,41 +49,51 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/push-device/test', [ApiMobilePushDeviceController::class, 'test'])
             ->middleware('throttle:3,1');
         Route::get('/auth/two-factor', [ApiTwoFactorController::class, 'status']);
-        Route::post('/auth/two-factor/prepare', [ApiTwoFactorController::class, 'prepare']);
-        Route::post('/auth/two-factor/confirm', [ApiTwoFactorController::class, 'confirm']);
-        Route::post('/auth/two-factor/recovery-codes', [ApiTwoFactorController::class, 'regenerate']);
-        Route::delete('/auth/two-factor', [ApiTwoFactorController::class, 'disable']);
+        Route::prefix('/auth/two-factor')->middleware('throttle:crm-two-factor')->group(function () {
+            Route::post('/prepare', [ApiTwoFactorController::class, 'prepare']);
+            Route::post('/confirm', [ApiTwoFactorController::class, 'confirm']);
+            Route::post('/recovery-codes', [ApiTwoFactorController::class, 'regenerate']);
+            Route::delete('/', [ApiTwoFactorController::class, 'disable']);
+        });
         Route::get('/google/status', [GoogleController::class, 'status']);
         Route::post('/google/authorization', [GoogleController::class, 'authorization'])
             ->middleware('throttle:5,1');
         Route::delete('/google', [GoogleController::class, 'disconnect']);
 
         Route::get('/support/conversations', [ApiSupportConversationController::class, 'index']);
-        Route::post('/support/conversations', [ApiSupportConversationController::class, 'store']);
         Route::get('/support/conversations/{supportConversation}', [ApiSupportConversationController::class, 'show']);
-        Route::post('/support/conversations/{supportConversation}/messages', [ApiSupportConversationController::class, 'storeMessage']);
-        Route::patch('/support/conversations/{supportConversation}/status', [ApiSupportConversationController::class, 'updateStatus']);
+        Route::middleware('throttle:crm-support-write')->group(function () {
+            Route::post('/support/conversations', [ApiSupportConversationController::class, 'store']);
+            Route::post('/support/conversations/{supportConversation}/messages', [ApiSupportConversationController::class, 'storeMessage']);
+            Route::patch('/support/conversations/{supportConversation}/status', [ApiSupportConversationController::class, 'updateStatus']);
+        });
         Route::post('/admin-pro/transfer', [ApiAdminProController::class, 'transfer']);
-        Route::get('/admin-pro/mail/status', [ApiAdminProMailController::class, 'status']);
-        Route::get('/admin-pro/mail/messages', [ApiAdminProMailController::class, 'index']);
-        Route::post('/admin-pro/mail/messages', [ApiAdminProMailController::class, 'store']);
-        Route::get('/admin-pro/mail/messages/{uid}', [ApiAdminProMailController::class, 'show'])->whereNumber('uid');
-        Route::patch('/admin-pro/mail/messages/{uid}', [ApiAdminProMailController::class, 'update'])->whereNumber('uid');
-        Route::delete('/admin-pro/mail/messages/{uid}', [ApiAdminProMailController::class, 'destroy'])->whereNumber('uid');
+        Route::get('/admin-pro/mail/status', [ApiAdminProMailController::class, 'status'])
+            ->middleware('throttle:crm-sensitive-mail');
+        Route::post('/admin-pro/mail/messages', [ApiAdminProMailController::class, 'store'])
+            ->middleware('throttle:crm-mail-send');
+        Route::prefix('/admin-pro/mail/messages')->middleware('throttle:crm-sensitive-mail')->group(function () {
+            Route::get('/', [ApiAdminProMailController::class, 'index']);
+            Route::get('/{uid}', [ApiAdminProMailController::class, 'show'])->whereNumber('uid');
+            Route::patch('/{uid}', [ApiAdminProMailController::class, 'update'])->whereNumber('uid');
+            Route::delete('/{uid}', [ApiAdminProMailController::class, 'destroy'])->whereNumber('uid');
+        });
 
         Route::get('/events', [ApiEventController::class, 'index']);
         Route::post('/events', [ApiEventController::class, 'store']);
-        Route::get('/events/{event}', [ApiEventController::class, 'show']);
-        Route::match(['put', 'patch'], '/events/{event}', [ApiEventController::class, 'update']);
-        Route::delete('/events/{event}', [ApiEventController::class, 'destroy']);
-        Route::post('/events/{event}/cancel', [ApiEventController::class, 'cancel']);
-        Route::post('/events/{event}/reschedule', [ApiEventController::class, 'reschedule']);
-        Route::get('/events/{event}/registrations', [ApiEventRegistrationController::class, 'index']);
-        Route::post('/events/{event}/registrations', [ApiEventRegistrationController::class, 'store']);
-        Route::match(['put', 'patch'], '/events/{event}/registrations/{registration}', [ApiEventRegistrationController::class, 'update']);
-        Route::delete('/events/{event}/registrations/{registration}', [ApiEventRegistrationController::class, 'destroy']);
-        Route::post('/events/{event}/registrations/google-sync', ApiGoogleRegistrationSyncController::class)
-            ->middleware('throttle:6,1');
+        Route::prefix('/events/{event}')->middleware(EnsureRegularEvent::class)->group(function () {
+            Route::get('/', [ApiEventController::class, 'show']);
+            Route::match(['put', 'patch'], '/', [ApiEventController::class, 'update']);
+            Route::delete('/', [ApiEventController::class, 'destroy']);
+            Route::post('/cancel', [ApiEventController::class, 'cancel']);
+            Route::post('/reschedule', [ApiEventController::class, 'reschedule']);
+            Route::get('/registrations', [ApiEventRegistrationController::class, 'index']);
+            Route::post('/registrations', [ApiEventRegistrationController::class, 'store']);
+            Route::match(['put', 'patch'], '/registrations/{registration}', [ApiEventRegistrationController::class, 'update']);
+            Route::delete('/registrations/{registration}', [ApiEventRegistrationController::class, 'destroy']);
+            Route::post('/registrations/google-sync', ApiGoogleRegistrationSyncController::class)
+                ->middleware('throttle:6,1');
+        });
 
         Route::get('/event-summaries', [ApiEventSummaryController::class, 'index']);
         Route::post('/events/{event}/summary', [ApiEventSummaryController::class, 'update']);
@@ -120,7 +131,7 @@ Route::prefix('v1')->group(function () {
 });
 
 Route::post('/register', [EventRegistrationController::class, 'store'])
-    ->middleware(EnsureFrontendIsAvailable::class);
+    ->middleware([EnsureFrontendIsAvailable::class, 'throttle:public-event-registration']);
 
 Route::get('/maintenance-game/leaderboard', [MaintenanceGameScoreController::class, 'index'])
     ->middleware('throttle:30,1');

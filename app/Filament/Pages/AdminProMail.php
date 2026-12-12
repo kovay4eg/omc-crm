@@ -7,6 +7,7 @@ use App\Services\MailLanguageDetector;
 use App\Services\MailTranslationService;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 class AdminProMail extends Page
@@ -65,6 +66,7 @@ class AdminProMail extends Page
     public function refreshMailbox(): void
     {
         $this->authorizeAdminPro();
+        $this->limitMailboxAction('read', 40);
         $this->error = null;
 
         try {
@@ -79,7 +81,7 @@ class AdminProMail extends Page
 
             $this->folders = $mailbox->folders();
             $this->messages = $mailbox->messages(
-                search: $this->search,
+                search: mb_substr($this->search, 0, 160),
                 folder: $this->folder,
                 filter: $this->filter,
             )['data'];
@@ -118,6 +120,7 @@ class AdminProMail extends Page
     public function openMessage(int $uid): void
     {
         $this->authorizeAdminPro();
+        $this->limitMailboxAction('open', 30);
 
         try {
             $this->selectedMessage = app(AdminProMailboxService::class)->message($uid, $this->folder);
@@ -143,6 +146,8 @@ class AdminProMail extends Page
         if ($this->selectedMessage === null) {
             return;
         }
+
+        $this->limitMailboxAction('translate', 5);
 
         try {
             $translation = app(MailTranslationService::class)->translateToUkrainian(
@@ -198,6 +203,10 @@ class AdminProMail extends Page
             'body' => ['required', 'string', 'max:50000'],
         ]);
 
+        $this->limitMailboxAction('send', 5);
+        $this->limitMailboxAction('send-hour', 30, 3600);
+        $this->limitMailboxAction('send', 15, shared: true);
+
         try {
             app(AdminProMailboxService::class)->send([$data['to']], $data['subject'], $data['body']);
             system_log('admin_pro_mail_send', 'Користувач із поштовим доступом надіслав лист через post@omc.pl.ua.');
@@ -212,6 +221,7 @@ class AdminProMail extends Page
     public function deleteMessage(int $uid): void
     {
         $this->authorizeAdminPro();
+        $this->limitMailboxAction('write', 20);
 
         try {
             $permanently = $this->folder === 'trash';
@@ -231,6 +241,7 @@ class AdminProMail extends Page
     {
         abort_unless(in_array($target, AdminProMailboxService::FOLDERS, true), 422);
         $this->authorizeAdminPro();
+        $this->limitMailboxAction('write', 20);
 
         try {
             app(AdminProMailboxService::class)->move($uid, $target, $this->folder);
@@ -248,6 +259,7 @@ class AdminProMail extends Page
     public function toggleFlag(int $uid, bool $flagged): void
     {
         $this->authorizeAdminPro();
+        $this->limitMailboxAction('write', 20);
 
         try {
             app(AdminProMailboxService::class)->flag($uid, $flagged, $this->folder);
@@ -264,6 +276,7 @@ class AdminProMail extends Page
     public function markUnread(int $uid): void
     {
         $this->authorizeAdminPro();
+        $this->limitMailboxAction('write', 20);
 
         try {
             app(AdminProMailboxService::class)->mark($uid, false, $this->folder);
@@ -310,5 +323,12 @@ class AdminProMail extends Page
     private function authorizeAdminPro(): void
     {
         abort_unless(static::canAccess(), 403, 'Немає доступу до пошти AdminPro.');
+    }
+
+    private function limitMailboxAction(string $action, int $maximum, int $seconds = 60, bool $shared = false): void
+    {
+        $key = 'crm-web-mail:'.$action.':'.($shared ? 'mailbox' : auth()->id());
+        abort_if(RateLimiter::tooManyAttempts($key, $maximum), 429, 'Забагато поштових операцій. Спробуйте трохи пізніше.');
+        RateLimiter::hit($key, $seconds);
     }
 }

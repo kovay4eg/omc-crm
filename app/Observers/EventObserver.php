@@ -34,7 +34,7 @@ class EventObserver
 
     public function updated(Event $event): void
     {
-        if (! $event->user) {
+        if ($event->summary_only || ! $event->user) {
             return;
         }
 
@@ -50,14 +50,14 @@ class EventObserver
 
     public function created(Event $event): void
     {
-        if ($event->user) {
+        if (! $event->summary_only && $event->user) {
             $this->google->createEvent($event->user, $event);
         }
     }
 
     public function deleted(Event $event): void
     {
-        if (! $event->user) {
+        if ($event->summary_only || ! $event->user) {
             return;
         }
 

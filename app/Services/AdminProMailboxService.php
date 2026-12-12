@@ -4,12 +4,21 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AdminProMailboxService
 {
     public const FOLDERS = ['inbox', 'archive', 'spam', 'trash'];
 
     public const FILTERS = ['all', 'unread', 'starred'];
+
+    public const SEARCH_WINDOW = 200;
+
+    private const MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024;
+
+    private const MAX_ENCODED_ATTACHMENT_BYTES = 18 * 1024 * 1024;
+
+    private const MAX_MESSAGE_PART_BYTES = 128 * 1024;
 
     public function status(): array
     {
@@ -63,26 +72,41 @@ class AdminProMailboxService
             };
             $uids = imap_search($connection, $criteria, SE_UID) ?: [];
             rsort($uids, SORT_NUMERIC);
-            $items = [];
             $needle = mb_strtolower(trim((string) $search));
+            $searchLimited = $needle !== '' && count($uids) > self::SEARCH_WINDOW;
 
-            foreach ($uids as $uid) {
-                $header = $this->header($connection, (int) $uid, $folder);
-                $haystack = mb_strtolower($header['subject'].' '.$header['from_name'].' '.$header['from_address']);
-                if ($needle === '' || str_contains($haystack, $needle)) {
-                    $items[] = $header;
+            if ($needle !== '' && $uids !== []) {
+                $window = array_slice($uids, 0, self::SEARCH_WINDOW);
+                $overview = imap_fetch_overview($connection, implode(',', $window), FT_UID);
+                throw_if($overview === false, RuntimeException::class, 'Не вдалося виконати пошук у пошті.');
+                $matches = [];
+
+                foreach ($overview as $item) {
+                    $subject = $this->decodeHeader((string) ($item->subject ?? ''));
+                    $from = $this->decodeHeader((string) ($item->from ?? ''));
+
+                    if (str_contains(mb_strtolower($subject.' '.$from), $needle)) {
+                        $matches[(int) $item->uid] = true;
+                    }
                 }
+
+                $uids = array_values(array_filter($window, fn (int $uid): bool => isset($matches[$uid])));
             }
 
-            $total = count($items);
+            $total = count($uids);
+            $page = max(1, $page);
+            $perPage = min(50, max(1, $perPage));
+            $lastPage = max(1, (int) ceil($total / $perPage));
+            $pageUids = $page > $lastPage ? [] : array_slice($uids, ($page - 1) * $perPage, $perPage);
 
             return [
-                'data' => array_slice($items, ($page - 1) * $perPage, $perPage),
+                'data' => array_map(fn (int $uid): array => $this->header($connection, $uid, $folder), $pageUids),
                 'meta' => [
                     'current_page' => $page,
                     'per_page' => $perPage,
                     'total' => $total,
-                    'last_page' => max(1, (int) ceil($total / $perPage)),
+                    'last_page' => $lastPage,
+                    'search_limited' => $searchLimited,
                 ],
             ];
         } finally {
@@ -128,8 +152,9 @@ class AdminProMailboxService
             $descriptor = $this->attachmentDescriptor($part, $partNumber);
             throw_if($descriptor === null, RuntimeException::class, 'Ця частина листа не є вкладенням.');
 
-            $raw = (string) imap_fetchbody($connection, $messageNumber, $partNumber, FT_PEEK);
+            $raw = $this->boundedPart($connection, $messageNumber, $partNumber, $part, self::MAX_ENCODED_ATTACHMENT_BYTES);
             $content = $this->decodeTransferEncoding($raw, (int) ($part->encoding ?? 0));
+            throw_if(strlen($content) > self::MAX_ATTACHMENT_BYTES, HttpException::class, 413, 'Вкладення перевищує допустимий розмір.');
 
             return [
                 ...$descriptor,
@@ -447,7 +472,12 @@ class AdminProMailboxService
     private function extractContent($connection, int $messageNumber, object $structure): array
     {
         if (empty($structure->parts)) {
-            $body = $this->decodeBody((string) imap_body($connection, $messageNumber, FT_PEEK), (int) ($structure->encoding ?? 0), $structure);
+            if ((int) ($structure->type ?? 0) !== 0 || (int) ($structure->bytes ?? 0) > self::MAX_MESSAGE_PART_BYTES) {
+                return ['body' => 'Тіло листа завелике або недоступне для попереднього перегляду.', 'html' => null, 'links' => []];
+            }
+
+            $raw = $this->boundedPart($connection, $messageNumber, '', $structure, self::MAX_MESSAGE_PART_BYTES);
+            $body = $this->decodeBody($raw, (int) ($structure->encoding ?? 0), $structure);
 
             return strtoupper((string) ($structure->subtype ?? 'PLAIN')) === 'HTML'
                 ? $this->htmlContent($body)
@@ -783,10 +813,18 @@ class AdminProMailboxService
 
     private function findPart($connection, int $messageNumber, object $structure, string $subtype, string $prefix = ''): ?string
     {
+        if (substr_count($prefix, '.') >= 12) {
+            return null;
+        }
+
         foreach ($structure->parts ?? [] as $index => $part) {
             $number = $prefix === '' ? (string) ($index + 1) : $prefix.'.'.($index + 1);
             if ((int) ($part->type ?? -1) === 0 && strtoupper((string) ($part->subtype ?? '')) === $subtype) {
-                return $this->decodeBody((string) imap_fetchbody($connection, $messageNumber, $number, FT_PEEK), (int) ($part->encoding ?? 0), $part);
+                if ((int) ($part->bytes ?? 0) <= self::MAX_MESSAGE_PART_BYTES) {
+                    $raw = $this->boundedPart($connection, $messageNumber, $number, $part, self::MAX_MESSAGE_PART_BYTES);
+
+                    return $this->decodeBody($raw, (int) ($part->encoding ?? 0), $part);
+                }
             }
             if (! empty($part->parts)) {
                 $found = $this->findPart($connection, $messageNumber, $part, $subtype, $number);
@@ -797,6 +835,27 @@ class AdminProMailboxService
         }
 
         return null;
+    }
+
+    private function boundedPart($connection, int $messageNumber, string $section, object $part, int $maxBytes): string
+    {
+        $error = 'Ця частина листа перевищує допустимий розмір.';
+        throw_if((int) ($part->bytes ?? 0) > $maxBytes, HttpException::class, 413, $error);
+
+        $stream = tmpfile();
+        throw_if($stream === false, RuntimeException::class, 'Не вдалося підготувати файл для читання.');
+
+        try {
+            throw_unless(imap_savebody($connection, $stream, $messageNumber, $section, FT_PEEK), RuntimeException::class, 'Не вдалося прочитати частину листа.');
+            rewind($stream);
+            $contents = stream_get_contents($stream, $maxBytes + 1);
+            throw_if($contents === false, RuntimeException::class, 'Не вдалося прочитати частину листа.');
+            throw_if(strlen($contents) > $maxBytes, HttpException::class, 413, $error);
+
+            return $contents;
+        } finally {
+            fclose($stream);
+        }
     }
 
     private function decodeBody(string $body, int $encoding, object $part): string

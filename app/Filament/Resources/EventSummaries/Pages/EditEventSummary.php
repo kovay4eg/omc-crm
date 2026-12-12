@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\EventSummaries\Pages;
 
 use App\Filament\Resources\EventSummaries\EventSummaryResource;
+use App\Filament\Resources\EventSummaries\Pages\Concerns\AttachesSummaryImages;
 use App\Models\EventSummary;
 use App\Models\EventSummaryHistory;
 use Filament\Actions\Action;
@@ -11,15 +12,17 @@ use Filament\Support\Icons\Heroicon;
 
 class EditEventSummary extends EditRecord
 {
+    use AttachesSummaryImages;
+
     protected static string $resource = EventSummaryResource::class;
 
     protected bool $summaryExistedBeforeSave = false;
 
     protected array $summaryBeforeSave = [];
 
-    protected array $imageIdsBeforeSave = [];
+    protected array $eventBeforeSave = [];
 
-    protected array $newImages = [];
+    protected array $imageIdsBeforeSave = [];
 
     public function getTitle(): string
     {
@@ -46,6 +49,8 @@ class EditEventSummary extends EditRecord
         ]) ?? [];
 
         $this->imageIdsBeforeSave = $summary?->images->modelKeys() ?? [];
+
+        $this->eventBeforeSave = $this->record->summary_only ? $this->standaloneDetails() : [];
     }
 
     protected function afterSave(): void
@@ -59,22 +64,7 @@ class EditEventSummary extends EditRecord
             return;
         }
 
-        $nextSortOrder = (int) $summary->images()->max('sort_order');
-
-        foreach (array_unique($this->newImages) as $imagePath) {
-            if (! is_string($imagePath) || $imagePath === '') {
-                continue;
-            }
-
-            if ($summary->images()->where('image', $imagePath)->exists()) {
-                continue;
-            }
-
-            $summary->images()->create([
-                'image' => $imagePath,
-                'sort_order' => ++$nextSortOrder,
-            ]);
-        }
+        $this->attachSummaryImages($summary);
 
         if (
             $summary->status === EventSummary::STATUS_PUBLISHED
@@ -127,6 +117,14 @@ class EditEventSummary extends EditRecord
                     'old' => $this->summaryBeforeSave[$field] ?? null,
                     'new' => $summary->{$field},
                 ];
+            }
+        }
+
+        if ($this->record->summary_only) {
+            foreach ($this->standaloneDetails() as $field => $value) {
+                if (($this->eventBeforeSave[$field] ?? null) !== $value) {
+                    $changes[$field] = ['old' => $this->eventBeforeSave[$field] ?? null, 'new' => $value];
+                }
             }
         }
 
@@ -184,20 +182,28 @@ class EditEventSummary extends EditRecord
 
         system_log(
             'update_event_summary',
-            $description . ' Захід: ' . $this->record->title
+            $description.' Захід: '.$this->record->title
         );
     }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $this->newImages = array_values(array_filter(
-            $data['new_images'] ?? [],
-            fn ($imagePath) => is_string($imagePath) && $imagePath !== '',
-        ));
+        $data = $this->collectSummaryImages($data);
 
-        unset($data['new_images']);
+        if ($this->record->summary_only) {
+            $data['description'] ??= '';
+        }
 
         return $data;
+    }
+
+    private function standaloneDetails(): array
+    {
+        return [
+            'title' => $this->record->title,
+            'event_date' => $this->record->event_date->toDateString(),
+            'description' => $this->record->description,
+        ];
     }
 
     protected function getHeaderActions(): array
@@ -211,7 +217,7 @@ class EditEventSummary extends EditRecord
                     'eventSummary' => $this->record->summary,
                 ]))
                 ->openUrlInNewTab()
-                ->visible(fn (): bool => $this->record->summary?->isPublished() === true),
+                ->visible(fn (): bool => $this->record->summary?->isPubliclyVisible() === true),
 
             Action::make('preview')
                 ->label('Попередній перегляд')
