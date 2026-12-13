@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\AdminProAssignment;
 use App\Models\User;
+use App\Services\AdminProMailAccessService;
 use App\Services\CrmUserSecurityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -67,6 +70,31 @@ class UserController extends Controller
         system_log('delete_user', 'Видалено користувача CRM: '.$email);
 
         return response()->json(['message' => 'Користувача видалено.']);
+    }
+
+    public function updateMailAccess(Request $request, User $user, AdminProMailAccessService $mailAccess): UserResource
+    {
+        $actor = $request->user();
+        abort_unless($actor->isAdminPro(), 403, 'Керувати доступом до пошти може лише AdminPro.');
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'current_password' => ['required', 'string', 'max:255'],
+        ]);
+        abort_unless(Hash::check($data['current_password'], $actor->password), 422, 'Невірний поточний пароль.');
+
+        DB::transaction(function () use ($actor, $user, $data, $mailAccess): void {
+            $locked = User::query()->whereKey([$actor->getKey(), $user->getKey()])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $current = $locked->get($actor->getKey());
+            $target = $locked->get($user->getKey());
+            abort_unless($current?->isAdminPro() && hash_equals($current->password, $actor->password), 403);
+            abort_unless($target && ! $target->isAdminPro()
+                && in_array($target->role, ['admin', 'editor', 'content'], true), 422,
+                'Оберіть іншого користувача CRM.');
+            $mailAccess->setAccess($current, $target, (bool) $data['enabled']);
+        });
+
+        return new UserResource($user->refresh());
     }
 
     private function rules(?User $user = null): array

@@ -14,12 +14,14 @@ use App\Http\Controllers\Api\V1\GoogleRegistrationSyncController as ApiGoogleReg
 use App\Http\Controllers\Api\V1\HomepageSettingsController as ApiHomepageSettingsController;
 use App\Http\Controllers\Api\V1\MobilePushDeviceController as ApiMobilePushDeviceController;
 use App\Http\Controllers\Api\V1\PartnerController as ApiPartnerController;
+use App\Http\Controllers\Api\V1\PositionController as ApiPositionController;
 use App\Http\Controllers\Api\V1\SupportConversationController as ApiSupportConversationController;
 use App\Http\Controllers\Api\V1\SystemLogController as ApiSystemLogController;
 use App\Http\Controllers\Api\V1\TeamController as ApiTeamController;
 use App\Http\Controllers\Api\V1\TeamDepartmentController as ApiTeamDepartmentController;
 use App\Http\Controllers\Api\V1\TwoFactorController as ApiTwoFactorController;
 use App\Http\Controllers\Api\V1\UserController as ApiUserController;
+use App\Http\Controllers\Api\V1\WebsiteAppearanceController as ApiWebsiteAppearanceController;
 use App\Http\Controllers\EventRegistrationController;
 use App\Http\Controllers\GoogleController;
 use App\Http\Controllers\MaintenanceGameScoreController;
@@ -96,15 +98,20 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::get('/event-summaries', [ApiEventSummaryController::class, 'index']);
+        Route::post('/event-summaries', [ApiEventSummaryController::class, 'store']);
+        Route::get('/events/{event}/summary', [ApiEventSummaryController::class, 'show']);
         Route::post('/events/{event}/summary', [ApiEventSummaryController::class, 'update']);
         Route::delete('/event-summary-images/{image}', [ApiEventSummaryController::class, 'destroyImage']);
         Route::patch('/event-summaries/{summary}/images/reorder', [ApiEventSummaryController::class, 'reorderImages']);
 
         Route::get('/homepage-settings', [ApiHomepageSettingsController::class, 'show']);
         Route::post('/homepage-settings', [ApiHomepageSettingsController::class, 'update']);
+        Route::get('/website-appearance', [ApiWebsiteAppearanceController::class, 'show']);
+        Route::patch('/website-appearance', [ApiWebsiteAppearanceController::class, 'update']);
 
         Route::get('/partners', [ApiPartnerController::class, 'index']);
         Route::post('/partners', [ApiPartnerController::class, 'store']);
+        Route::patch('/partners/reorder', [ApiPartnerController::class, 'reorder']);
         Route::delete('/partners/{index}', [ApiPartnerController::class, 'destroy'])->whereNumber('index');
 
         Route::get('/content-documents/{type}', [ApiContentDocumentController::class, 'index']);
@@ -116,6 +123,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/team', [ApiTeamController::class, 'index']);
         Route::get('/team/options', [ApiTeamController::class, 'options']);
+        Route::apiResource('team/positions', ApiPositionController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('/team', [ApiTeamController::class, 'store']);
         Route::patch('/team/reorder', [ApiTeamController::class, 'reorder']);
         Route::post('/team/banner', [ApiTeamController::class, 'updateBanner']);
@@ -126,6 +134,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('/team/{employee}', [ApiTeamController::class, 'destroy']);
 
         Route::apiResource('users', ApiUserController::class)->except('show');
+        Route::patch('/users/{user}/mail-access', [ApiUserController::class, 'updateMailAccess'])
+            ->whereNumber('user')->middleware('throttle:5,1');
         Route::get('/activity-logs', [ApiSystemLogController::class, 'index']);
     });
 });

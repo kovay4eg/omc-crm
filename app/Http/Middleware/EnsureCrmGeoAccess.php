@@ -18,7 +18,13 @@ class EnsureCrmGeoAccess
 
         if ($request->attributes->get(TrustCrmIngress::VERIFIED) !== true
             || ! in_array($country, config('crm_geo.allowed_countries', []), true)) {
-            return response('Доступ до CRM недоступний із цієї мережі.', 403, ['Cache-Control' => 'no-store, private']);
+            $message = 'Доступ до CRM недоступний із цієї мережі.';
+            $headers = ['Cache-Control' => 'no-store, private'];
+            if ($request->is('api/v1', 'api/v1/*')) {
+                return response()->json(['code' => 'crm_geo_restricted', 'message' => $message], 403, $headers);
+            }
+
+            return response($message, 403, $headers);
         }
 
         return $next($request);

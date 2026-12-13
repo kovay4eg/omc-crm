@@ -22,7 +22,7 @@ class EventController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', 'in:draft,published,cancelled,rescheduled'],
-            'scope' => ['nullable', 'in:upcoming,past,all'],
+            'scope' => ['nullable', 'in:upcoming,active,past,all'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
             'author_id' => ['nullable', 'integer', 'exists:users,id'],
@@ -33,7 +33,7 @@ class EventController extends Controller
 
         $query = Event::query()
             ->withoutSummaryOnly()
-            ->with('user:id,name')
+            ->with(['user:id,name', 'summary:id,event_id,status'])
             ->withCount('registrations')
             ->when($filters['search'] ?? null, fn ($query, $search) => $query
                 ->where(fn ($query) => $query
@@ -45,13 +45,18 @@ class EventController extends Controller
             ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('event_date', '<=', $date));
 
         match ($filters['scope'] ?? 'upcoming') {
-            'past' => $query->where('event_date', '<', now()),
+            'past' => $query->where('event_date', '<', today()),
+            'active' => $query->where('event_date', '>=', today())
+                ->whereIn('status', [EventStatus::Published, EventStatus::Rescheduled]),
             'all' => null,
-            default => $query->where('event_date', '>=', now()->startOfDay()),
+            default => $query->where('event_date', '>=', today()),
         };
 
+        $direction = $filters['direction'] ?? 'asc';
+
         return EventResource::collection($query
-            ->orderBy($filters['sort'] ?? 'event_date', $filters['direction'] ?? 'asc')
+            ->orderBy($filters['sort'] ?? 'event_date', $direction)
+            ->orderBy('id', $direction)
             ->paginate($filters['per_page'] ?? 15)
             ->withQueryString());
     }
@@ -213,6 +218,6 @@ class EventController extends Controller
 
     private function loadEvent(Event $event): Event
     {
-        return $event->refresh()->load('user:id,name')->loadCount('registrations');
+        return $event->refresh()->load(['user:id,name', 'summary:id,event_id,status'])->loadCount('registrations');
     }
 }

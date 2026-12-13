@@ -84,6 +84,11 @@ class DashboardTest extends TestCase
             'visited_on' => now('Europe/Kyiv')->toDateString(),
             'last_seen_at' => now('Europe/Kyiv')->subMinute(),
         ]);
+        SiteVisit::query()->create([
+            'session_hash' => str_repeat('b', 64),
+            'visited_on' => '2026-07-25',
+            'last_seen_at' => now('Europe/Kyiv')->subDays(6),
+        ]);
 
         $token = $user->createToken('Test phone')->plainTextToken;
 
@@ -98,6 +103,11 @@ class DashboardTest extends TestCase
             ->assertJsonPath('data.stats.published_summaries', 1)
             ->assertJsonPath('data.stats.visitors_today', 1)
             ->assertJsonPath('data.stats.online_now', 1)
+            ->assertJsonCount(7, 'data.visitor_history')
+            ->assertJsonPath('data.visitor_history.0.date', '2026-07-25')
+            ->assertJsonPath('data.visitor_history.0.visitors', 1)
+            ->assertJsonPath('data.visitor_history.1.visitors', 0)
+            ->assertJsonPath('data.visitor_history.6.visitors', 1)
             ->assertJsonCount(2, 'data.upcoming_events')
             ->assertJsonPath('data.upcoming_events.0.title', 'Найближча подія')
             ->assertJsonPath('data.upcoming_events.0.available_slots', 2)

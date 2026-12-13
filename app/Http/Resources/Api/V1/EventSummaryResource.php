@@ -16,6 +16,8 @@ class EventSummaryResource extends JsonResource
             'event' => [
                 'id' => $this->id,
                 'title' => $this->title,
+                'description' => $this->description,
+                'summary_only' => (bool) $this->summary_only,
                 'event_date' => $this->event_date?->toIso8601String(),
                 'status' => $this->status->value,
                 'image_url' => $this->image ? route('events.image', $this->resource) : null,

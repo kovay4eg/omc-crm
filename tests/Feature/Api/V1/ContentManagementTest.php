@@ -135,7 +135,7 @@ class ContentManagementTest extends TestCase
         $event = Event::query()->create([
             'title' => 'Молодіжний форум',
             'description' => 'Опис',
-            'event_date' => now()->addDay(),
+            'event_date' => today()->subDay(),
             'status' => EventStatus::Published->value,
             'has_registration_button' => false,
             'registration_type' => 'none',
