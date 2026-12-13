@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\UserResource;
+use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Models\AdminProAssignment;
 use App\Models\User;
@@ -55,5 +56,69 @@ class UserManagementSafetyTest extends TestCase
 
         $this->assertSame('content', $editor->fresh()->role);
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token->id]);
+    }
+
+    public function test_filament_admin_pro_can_choose_gender_when_creating_user(): void
+    {
+        $adminPro = User::factory()->create(['role' => 'admin']);
+        AdminProAssignment::transferTo($adminPro);
+        $this->actingAs($adminPro);
+
+        Livewire::test(CreateUser::class)
+            ->assertFormFieldIsVisible('gender')
+            ->assertFormSet(['gender' => 'unspecified'])
+            ->fillForm([
+                'name' => 'Новий користувач',
+                'email' => 'created-by-admin-pro@example.test',
+                'password' => 'secure-password',
+                'role' => 'editor',
+                'gender' => 'female',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('users', ['email' => 'created-by-admin-pro@example.test', 'gender' => 'female']);
+    }
+
+    public function test_filament_ordinary_admins_cannot_assign_gender_via_hidden_field(): void
+    {
+        $ordinaryAdmin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($ordinaryAdmin);
+
+        Livewire::test(CreateUser::class)
+            ->assertFormFieldIsHidden('gender')
+            ->fillForm([
+                'name' => 'Новий користувач',
+                'email' => 'created-by-admin@example.test',
+                'password' => 'secure-password',
+                'role' => 'editor',
+                'gender' => 'male',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('users', ['email' => 'created-by-admin@example.test', 'gender' => null]);
+    }
+
+    public function test_filament_only_loads_an_existing_gender_for_admin_pro_and_preserves_it_on_edit(): void
+    {
+        $adminPro = User::factory()->create(['role' => 'admin']);
+        AdminProAssignment::transferTo($adminPro);
+        $ordinaryAdmin = User::factory()->create(['role' => 'admin']);
+        $editor = User::factory()->create(['role' => 'editor', 'gender' => 'other']);
+
+        $this->actingAs($ordinaryAdmin);
+        Livewire::test(EditUser::class, ['record' => $editor->getRouteKey()])
+            ->assertFormFieldIsHidden('gender')
+            ->assertSet('data.gender', null);
+
+        $this->actingAs($adminPro);
+        Livewire::test(EditUser::class, ['record' => $editor->getRouteKey()])
+            ->assertFormSet(['gender' => 'other'])
+            ->fillForm(['name' => 'Оновлене імʼя'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('users', ['id' => $editor->id, 'name' => 'Оновлене імʼя', 'gender' => 'other']);
     }
 }

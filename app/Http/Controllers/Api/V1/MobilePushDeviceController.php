@@ -26,7 +26,7 @@ class MobilePushDeviceController extends Controller
     {
         $data = $request->validate([
             'token' => ['required', 'string', 'min:20', 'max:4096'],
-            'platform' => ['required', Rule::in(['android', 'ios', 'web'])],
+            'platform' => ['required', Rule::in(['android', 'ios', 'web', 'macos'])],
             'device_name' => ['nullable', 'string', 'max:120'],
             'preferences' => ['nullable', 'array'],
             ...collect(self::PREFERENCE_KEYS)
@@ -106,7 +106,7 @@ class MobilePushDeviceController extends Controller
         $result = $push->sendToUser(
             $request->user(),
             'Сповіщення ОМЦ CRM працюють',
-            'Цей планшет успішно підключено до push-сповіщень.',
+            'Це контрольне push-сповіщення від ОМЦ CRM.',
             ['type' => 'push_delivery_check'],
             'push_system',
         );

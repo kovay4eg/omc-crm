@@ -42,7 +42,7 @@ class UserController extends Controller
     public function store(Request $request): UserResource
     {
         $this->authorizeAdmin($request);
-        $user = User::query()->create($request->validate($this->rules()));
+        $user = $this->userSecurity->create($request->user(), $request->validate($this->rules()));
         system_log('create_user', 'Створено користувача CRM: '.$user->email);
 
         return new UserResource($user);
@@ -104,6 +104,7 @@ class UserController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'password' => [$user ? 'nullable' : 'required', 'string', 'min:8', 'max:255'],
             'role' => ['required', Rule::in(['admin', 'editor', 'content'])],
+            'gender' => ['sometimes', 'nullable', Rule::in(array_keys(User::GENDER_OPTIONS))],
         ];
     }
 

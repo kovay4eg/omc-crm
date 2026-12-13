@@ -33,6 +33,72 @@ class UserAndLogTest extends TestCase
         $this->assertDatabaseHas('system_logs', ['action' => 'create_user']);
     }
 
+    public function test_admin_pro_can_set_gender_and_crm_user_can_read_own_gender(): void
+    {
+        $adminPro = User::factory()->create(['role' => 'admin']);
+        AdminProAssignment::transferTo($adminPro);
+        Sanctum::actingAs($adminPro);
+        $payload = [
+            'name' => 'Новий редактор',
+            'email' => 'new-editor@example.test',
+            'password' => 'secure-password',
+            'role' => 'editor',
+        ];
+
+        $this->postJson('/api/v1/users', [...$payload, 'gender' => 'invalid'])
+            ->assertUnprocessable()->assertJsonValidationErrors('gender');
+
+        $id = $this->postJson('/api/v1/users', [...$payload, 'gender' => 'female'])
+            ->assertCreated()->assertJsonPath('data.gender', 'female')->json('data.id');
+        $user = User::query()->findOrFail($id);
+        $session = $user->createToken('Test Mac', ['crm:access'])->accessToken;
+
+        unset($payload['password']);
+        $this->patchJson('/api/v1/users/'.$id, $payload)
+            ->assertOk()->assertJsonPath('data.gender', 'female');
+        $this->patchJson('/api/v1/users/'.$id, [...$payload, 'gender' => 'other'])
+            ->assertOk()->assertJsonPath('data.gender', 'other');
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $session->id]);
+        $this->assertDatabaseHas('users', ['id' => $id, 'gender' => 'other']);
+        $this->assertArrayNotHasKey('gender', $user->fresh()->toArray());
+
+        Sanctum::actingAs($user->fresh());
+        $this->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.gender', 'other');
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'secure-password',
+            'device_name' => 'Test Mac',
+            'platform' => 'macos',
+        ])->assertOk()->assertJsonPath('data.user.gender', 'other');
+    }
+
+    public function test_ordinary_admin_cannot_assign_or_read_other_users_gender(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $target = User::factory()->create(['role' => 'editor', 'gender' => 'male']);
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/v1/users?'.http_build_query(['search' => $target->email]))
+            ->assertOk()->assertJsonPath('data.0.id', $target->id)->assertJsonMissingPath('data.0.gender');
+        $this->getJson('/api/v1/me')->assertOk()->assertJsonStructure(['data' => ['gender']])->assertJsonPath('data.gender', null);
+        $this->postJson('/api/v1/users', [
+            'name' => 'Стороннє створення',
+            'email' => 'new-account@example.test',
+            'password' => 'secure-password',
+            'role' => 'editor',
+            'gender' => 'female',
+        ])->assertForbidden();
+        $this->patchJson('/api/v1/users/'.$target->id, [
+            'name' => $target->name,
+            'email' => $target->email,
+            'role' => 'editor',
+            'gender' => null,
+        ])->assertForbidden();
+        $this->assertDatabaseHas('users', ['id' => $target->id, 'gender' => 'male']);
+    }
+
     public function test_activity_logs_are_admin_only_and_include_mobile_context(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

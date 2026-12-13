@@ -16,6 +16,13 @@ class User extends Authenticatable implements FilamentUser, TwoFactorAuthenticat
 {
     use HasApiTokens, HasFactory, Notifiable, TwoFactorAuthentication;
 
+    public const GENDER_OPTIONS = [
+        'unspecified' => 'Не вказувати',
+        'female' => 'Жіночий',
+        'male' => 'Чоловічий',
+        'other' => 'Інший',
+    ];
+
     /**
      * Масове заповнення
      */
@@ -24,6 +31,7 @@ class User extends Authenticatable implements FilamentUser, TwoFactorAuthenticat
         'email',
         'password',
         'role',
+        'gender',
     ];
 
     /**
@@ -34,6 +42,7 @@ class User extends Authenticatable implements FilamentUser, TwoFactorAuthenticat
         'remember_token',
         'google_token',
         'google_refresh_token',
+        'gender',
     ];
 
     /**

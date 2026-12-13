@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Http;
 
 class FcmPushService
 {
+    private const MACOS_APNS_TOPIC = 'ua.pl.omc.omcMac';
+
     public function configured(): bool
     {
         return $this->projectId() !== null && $this->credentialsPath() !== null;
@@ -85,13 +87,7 @@ class FcmPushService
                 ->orWhereNull('preferences->'.$preference)
                 ->orWhereJsonContains('preferences->'.$preference, true))
             ->each(function (MobilePushDevice $device) use ($title, $body, $data, $authToken, &$result): void {
-                $response = Http::withToken($authToken)
-                    ->acceptJson()
-                    ->timeout(15)
-                    ->retry(2, 250)
-                    ->post('https://fcm.googleapis.com/v1/projects/'.$this->projectId().'/messages:send', [
-                        'message' => $this->messageForDevice($device, $title, $body, $data),
-                    ]);
+                $response = $this->postMessage($this->messageForDevice($device, $title, $body, $data), $authToken);
                 $response->successful() ? $result['sent']++ : $result['failed']++;
                 if ($this->isUnregistered($response)) {
                     $device->delete();
@@ -106,25 +102,36 @@ class FcmPushService
         MobilePushDevice $device,
         string $authToken,
     ): Response {
-        return Http::withToken($authToken)
+        return $this->postMessage($this->messageForDevice(
+            $device,
+            $announcement->title,
+            str($announcement->body)->stripTags()->limit(220)->toString(),
+            [
+                'type' => 'app_announcement',
+                'announcement_id' => (string) $announcement->id,
+                'link_url' => (string) ($announcement->link_url ?? ''),
+            ],
+        ), $authToken);
+    }
+
+    private function postMessage(array $message, string $authToken): Response
+    {
+        $response = Http::withToken($authToken)
             ->acceptJson()
             ->timeout(15)
-            ->retry(2, 250)
+            ->retry(2, 250, throw: false)
             ->post(
                 'https://fcm.googleapis.com/v1/projects/'.$this->projectId().'/messages:send',
-                [
-                    'message' => $this->messageForDevice(
-                        $device,
-                        $announcement->title,
-                        str($announcement->body)->stripTags()->limit(220)->toString(),
-                        [
-                            'type' => 'app_announcement',
-                            'announcement_id' => (string) $announcement->id,
-                            'link_url' => (string) ($announcement->link_url ?? ''),
-                        ],
-                    ),
-                ],
+                ['message' => $message],
             );
+
+        // A stale device can be removed during fan-out; keep the existing
+        // exception behavior for other failures so jobs don't mark them sent.
+        if ($response->failed() && ! $this->isUnregistered($response)) {
+            $response->throw();
+        }
+
+        return $response;
     }
 
     private function messageForDevice(
@@ -136,6 +143,32 @@ class FcmPushService
         $stringData = collect($data)
             ->map(fn (mixed $value): string => (string) $value)
             ->all();
+
+        if ($device->platform === 'macos') {
+            // Banner previews can be displayed on a shared or locked Mac.
+            // Content, links and unread counts are fetched in the unlocked CRM.
+            $navigation = collect($stringData)->only(['type', 'announcement_id', 'conversation_id', 'folder', 'uid'])->all();
+            $notification = [
+                'title' => 'ОМЦ CRM',
+                'body' => ($navigation['type'] ?? null) === 'push_delivery_check'
+                    ? 'Отримано контрольне push-сповіщення.'
+                    : 'Нове сповіщення. Відкрийте ОМЦ CRM, щоб переглянути.',
+            ];
+
+            return [
+                'token' => $device->token,
+                'notification' => $notification,
+                ...($navigation === [] ? [] : ['data' => $navigation]),
+                'apns' => [
+                    'headers' => [
+                        'apns-push-type' => 'alert',
+                        'apns-priority' => '10',
+                        'apns-topic' => self::MACOS_APNS_TOPIC,
+                    ],
+                    'payload' => ['aps' => ['alert' => $notification, 'sound' => 'default']],
+                ],
+            ];
+        }
 
         if ($device->platform === 'android') {
             return [

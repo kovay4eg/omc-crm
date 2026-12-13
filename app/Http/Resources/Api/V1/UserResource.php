@@ -7,6 +7,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class UserResource extends JsonResource
 {
+    public function __construct(mixed $resource, private readonly bool $isOwnAccount = false)
+    {
+        parent::__construct($resource);
+    }
+
     public function toArray(Request $request): array
     {
         return [
@@ -14,6 +19,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'role' => $this->role,
+            'gender' => $this->when($this->isOwnAccount || $request->user()?->isAdminPro() === true, fn () => $this->gender),
             'is_admin_pro' => $this->isAdminPro(),
             'mail_access' => $this->canAccessAdminProMail(),
             'google_connected' => $this->hasGoogleConnection(),

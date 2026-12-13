@@ -387,7 +387,7 @@ class AuthenticationTest extends TestCase
             ->once()
             ->withArgs(fn ($target, $title, $body, $data, $preference) => $target->is($user)
                 && $title === 'Сповіщення ОМЦ CRM працюють'
-                && $body === 'Цей планшет успішно підключено до push-сповіщень.'
+                && $body === 'Це контрольне push-сповіщення від ОМЦ CRM.'
                 && $data === ['type' => 'push_delivery_check']
                 && $preference === 'push_system')
             ->andReturn(['sent' => 1, 'failed' => 0, 'skipped' => false]);
@@ -397,5 +397,48 @@ class AuthenticationTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonPath('data.sent', 1);
+    }
+
+    public function test_macos_push_registration_respects_crm_access_and_device_owner(): void
+    {
+        $owner = User::factory()->create(['role' => 'editor']);
+        $ownerHeaders = ['Authorization' => 'Bearer '.$owner->createToken('Mac', ['crm:access'])->plainTextToken];
+        $limitedHeaders = ['Authorization' => 'Bearer '.$owner->createToken('Limited', [])->plainTextToken];
+        $other = User::factory()->create(['role' => 'content']);
+        $otherHeaders = ['Authorization' => 'Bearer '.$other->createToken('Other Mac', ['crm:access'])->plainTextToken];
+        $token = str_repeat('macos-fcm-token-', 8);
+        $payload = [
+            'token' => $token,
+            'platform' => 'macos',
+            'device_name' => 'Mac — ОМЦ CRM',
+            'preferences' => ['push_system' => false, 'push_mail' => false],
+        ];
+
+        $this->putJson('/api/v1/auth/push-device', $payload)->assertUnauthorized();
+        $this->putJson('/api/v1/auth/push-device', $payload, $limitedHeaders)->assertForbidden();
+        $this->app['auth']->forgetGuards();
+
+        $this->putJson('/api/v1/auth/push-device', $payload, $ownerHeaders)
+            ->assertOk()
+            ->assertJsonPath('data.platform', 'macos')
+            ->assertJsonPath('data.preferences.push_system', false)
+            ->assertJsonPath('data.preferences.push_mail', false)
+            ->assertJsonMissingPath('data.token');
+
+        $this->assertSame($token, MobilePushDevice::query()->firstOrFail()->token);
+        $this->assertNotSame($token, DB::table('mobile_push_devices')->value('token'));
+        $this->assertDatabaseHas('system_logs', [
+            'user_id' => $owner->id,
+            'action' => 'push_device_registered',
+            'source' => 'mobile_app',
+            'platform' => 'macos',
+        ]);
+
+        $this->app['auth']->forgetGuards();
+        $this->deleteJson('/api/v1/auth/push-device', ['token' => $token], $otherHeaders)->assertOk();
+        $this->assertDatabaseHas('mobile_push_devices', ['user_id' => $owner->id, 'platform' => 'macos']);
+        $this->app['auth']->forgetGuards();
+        $this->deleteJson('/api/v1/auth/push-device', ['token' => $token], $ownerHeaders)->assertOk();
+        $this->assertDatabaseCount('mobile_push_devices', 0);
     }
 }

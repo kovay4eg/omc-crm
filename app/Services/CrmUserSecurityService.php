@@ -8,6 +8,14 @@ use Illuminate\Support\Str;
 
 class CrmUserSecurityService
 {
+    public function create(User $actor, array $attributes): User
+    {
+        abort_unless($actor->isAdmin(), 403, 'Керування користувачами доступне лише адміністраторам.');
+        $this->assertCanSetGender($actor, $attributes);
+
+        return User::query()->create($attributes);
+    }
+
     public function update(User $actor, User $target, array $attributes): User
     {
         return DB::transaction(function () use ($actor, $target, $attributes): User {
@@ -53,6 +61,7 @@ class CrmUserSecurityService
     {
         abort_unless($actor->isAdmin(), 403, 'Керування користувачами доступне лише адміністраторам.');
         abort_if($target->isAdminPro(), 403, 'Обліковий запис AdminPro змінюється лише через його профіль.');
+        $this->assertCanSetGender($actor, $attributes);
 
         $newRole = (string) ($attributes['role'] ?? $target->role);
         abort_if($actor->is($target) && $newRole !== $target->role, 422, 'Не можна змінювати власну роль через керування користувачами.');
@@ -61,6 +70,11 @@ class CrmUserSecurityService
             $adminIds = User::query()->where('role', 'admin')->lockForUpdate()->pluck('id');
             abort_if($adminIds->count() <= 1, 422, 'Не можна змінити роль останнього адміністратора.');
         }
+    }
+
+    private function assertCanSetGender(User $actor, array $attributes): void
+    {
+        abort_if(array_key_exists('gender', $attributes) && ! $actor->isAdminPro(), 403, 'Вказувати гендер може лише AdminPro.');
     }
 
     private function assertCanDelete(User $actor, User $target): void

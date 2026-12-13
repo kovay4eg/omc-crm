@@ -108,7 +108,7 @@ class AuthController extends Controller
 
         return response()->json([
             'data' => [
-                'user' => new UserResource($user),
+                'user' => new UserResource($user, isOwnAccount: true),
                 'token' => $token,
                 'token_type' => 'Bearer',
             ],
@@ -117,7 +117,7 @@ class AuthController extends Controller
 
     public function me(Request $request): UserResource
     {
-        return new UserResource($request->user());
+        return new UserResource($request->user(), isOwnAccount: true);
     }
 
     public function logout(Request $request): JsonResponse

@@ -67,6 +67,13 @@ class UserResource extends Resource
         return $schema->components([
             TextInput::make('name')->required(),
 
+            Select::make('gender')
+                ->label('Гендер')
+                ->options(User::GENDER_OPTIONS)
+                ->default('unspecified')
+                ->visible(fn (): bool => auth()->user()?->isAdminPro() === true)
+                ->required(fn (string $operation): bool => $operation === 'create' && auth()->user()?->isAdminPro() === true),
+
             TextInput::make('email')->email()->required(),
 
             TextInput::make('password')
