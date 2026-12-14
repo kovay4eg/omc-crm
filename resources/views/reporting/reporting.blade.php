@@ -8,6 +8,7 @@ $reports = Report::orderBy('year', 'desc')->get();
 
 @if (request()->routeIs('reporting'))
     <x-accessibility-controls />
+    <x-scroll-heading-assets />
 @endif
 
 <section id="reports-section" class="reports-section">
@@ -45,7 +46,7 @@ $reports = Report::orderBy('year', 'desc')->get();
         position: absolute;
         top: 50%;
         left: 50%;
-        transform: translate(-50%, -50%);
+        transform: translate3d(var(--scroll-heading-x, 0px), -50%, 0);
         font-size: clamp(64px, 11vw, 160px);
         font-weight: 800;
         color: #eef0ff;
@@ -54,7 +55,6 @@ $reports = Report::orderBy('year', 'desc')->get();
         white-space: nowrap;
         pointer-events: none;
         z-index: 0;
-        will-change: transform;
         width: max-content;
     }
 
@@ -302,11 +302,11 @@ $reports = Report::orderBy('year', 'desc')->get();
 
 </style>
 
-<div class="reports-hero">
+<div class="reports-hero" data-scroll-heading-region>
 
     <div class="container">
 
-       <div class="reports-bg-text" id="reportsBg">
+       <div class="reports-bg-text" id="reportsBg" data-scroll-heading aria-hidden="true">
     ЗВІТНІСТЬ ЗВІТНІСТЬ ЗВІТНІСТЬ ЗВІТНІСТЬ ЗВІТНІСТЬ 
 </div>
 
@@ -396,18 +396,6 @@ $reports = Report::orderBy('year', 'desc')->get();
 <script>
 
     document.addEventListener('DOMContentLoaded', () => {
-
-        const bgText = document.getElementById('reportsBg');
-
-        window.addEventListener('scroll', () => {
-
-            const scrollPos = window.scrollY;
-
-            if (bgText) {
-                bgText.style.transform = `translateY(-50%) translateX(calc(-50% - ${scrollPos * 0.3}px))`;
-            }
-
-        });
 
         document.querySelectorAll('.report-card').forEach(card => {
 

@@ -16,7 +16,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <x-public-touch-policy />
-    <x-favicon />
+    <x-scroll-heading-assets />
+    @php
+        $festiveAssets = \App\Support\PublicSiteAppearance::forRequest()->newYearAssets;
+    @endphp
+    <x-favicon :festive="$festiveAssets" />
     <x-social-meta
         :title="$smmTitle"
         :description="$smmDescription"
@@ -35,7 +39,7 @@
         .event-detail-page { position: relative; min-height: 100vh; padding: 40px 0 100px; overflow: hidden; }
         .event-detail-container { position: relative; z-index: 1; width: min(1100px, calc(100% - 40px)); margin: 0 auto; }
         .event-detail-watermark { position: absolute; top: 145px; left: 50%; z-index: 0; width: 100vw; height: 180px; overflow: hidden; pointer-events: none; transform: translate3d(-50%, 0, 0); user-select: none; }
-        .event-detail-watermark-track { position: absolute; top: 50%; left: 50%; width: max-content; color: #eef0ff; font-size: clamp(64px, 11vw, 160px); font-weight: 800; letter-spacing: -.05em; line-height: 1; white-space: nowrap; will-change: transform; transform: translate3d(-50%, -50%, 0); }
+        .event-detail-watermark-track { position: absolute; top: 50%; left: 50%; width: max-content; color: #eef0ff; font-size: clamp(64px, 11vw, 160px); font-weight: 800; letter-spacing: -.05em; line-height: 1; white-space: nowrap; transform: translate3d(var(--scroll-heading-x, 0px), -50%, 0); }
         .event-detail-watermark-text { display: block; padding-right: 52px; }
         .event-detail-kicker { position: relative; z-index: 1; margin: 0 0 18px; color: #2d35c8; font-size: 14px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
         .event-detail-card { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(270px, .85fr) minmax(0, 1.35fr); overflow: hidden; border-radius: 22px; background: #ececff; box-shadow: 0 18px 40px rgba(30, 27, 117, .09); }
@@ -57,16 +61,15 @@
         .event-detail-back { display: inline-flex; margin-top: 30px; color: #2d35c8; font-size: 14px; font-weight: 800; text-decoration: none; }
         .event-detail-back:hover { color: #201fb1; }
         @media (max-width: 767px) { .event-detail-page { padding-top: 32px; padding-bottom: 72px; } .event-detail-card { grid-template-columns: 1fr; } }
-        @media (prefers-reduced-motion: reduce) { .event-detail-watermark-track { will-change: auto; } }
     </style>
 </head>
 <body>
-    <x-preloader />
+    <x-preloader :festive="$festiveAssets" />
     <x-header />
 
     <main class="event-detail-page">
-        <div class="event-detail-watermark" aria-hidden="true">
-            <div class="event-detail-watermark-track" id="eventDetailWatermarkTrack">
+        <div class="event-detail-watermark" data-scroll-heading-region aria-hidden="true">
+            <div class="event-detail-watermark-track" id="eventDetailWatermarkTrack" data-scroll-heading>
                 <span class="event-detail-watermark-text">
                     АНОНСИ ЗАХОДІВ&nbsp;&nbsp;АНОНСИ ЗАХОДІВ&nbsp;&nbsp;АНОНСИ ЗАХОДІВ&nbsp;&nbsp;АНОНСИ ЗАХОДІВ&nbsp;&nbsp;АНОНСИ ЗАХОДІВ
                 </span>
@@ -134,39 +137,5 @@
     </main>
 
     <x-footer />
-
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const detailPage = document.querySelector('.event-detail-page');
-            const watermarkTrack = document.getElementById('eventDetailWatermarkTrack');
-            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-            function updateWatermarkPosition() {
-                if (!detailPage || !watermarkTrack) {
-                    return;
-                }
-
-                if (reducedMotion.matches) {
-                    watermarkTrack.style.transform = 'translate3d(-50%, -50%, 0)';
-
-                    return;
-                }
-
-                const pageTop = detailPage.getBoundingClientRect().top + window.scrollY;
-                const scrollInsidePage = Math.max(0, window.scrollY - pageTop);
-                const offset = scrollInsidePage * 0.28;
-
-                watermarkTrack.style.transform =
-                    `translate3d(calc(-50% - ${offset}px), -50%, 0)`;
-            }
-
-            window.addEventListener('scroll', updateWatermarkPosition, {
-                passive: true,
-            });
-            reducedMotion.addEventListener?.('change', updateWatermarkPosition);
-
-            updateWatermarkPosition();
-        });
-    </script>
 </body>
 </html>

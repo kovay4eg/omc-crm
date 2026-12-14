@@ -50,7 +50,7 @@ if ($statute && !empty($statute->file)) {
     position:absolute;
     top:50%;
     left:50%;
-    transform:translate(-50%, -50%);
+    transform:translate3d(var(--scroll-heading-x, 0px), -50%, 0);
     font-size:clamp(64px, 11vw, 160px);
     font-weight:800;
     line-height:1;
@@ -61,7 +61,6 @@ if ($statute && !empty($statute->file)) {
     pointer-events:none;
     z-index:0;
     width:max-content;
-    will-change:transform;
 }
 
 .statut-title{
@@ -379,9 +378,9 @@ if ($statute && !empty($statute->file)) {
 
 <div class="container-1200">
 
-    <div class="statut-title-block">
+    <div class="statut-title-block" data-scroll-heading-region>
 
-        <div class="statut-bg-text" id="statutBgText">
+        <div class="statut-bg-text" id="statutBgText" data-scroll-heading aria-hidden="true">
             СТАТУТ СТАТУТ СТАТУТ СТАТУТ СТАТУТ
         </div>
 
@@ -493,25 +492,6 @@ if ($statute && !empty($statute->file)) {
 </div>
 
 <script>
-
-document.addEventListener('DOMContentLoaded', () => {
-
-    const bg = document.getElementById('statutBgText');
-
-    window.addEventListener('scroll', () => {
-
-        const scrollPos = window.scrollY;
-
-        if(bg){
-
-            bg.style.transform =
-                `translate(-50%, -50%) translateX(-${scrollPos * 0.3}px)`;
-
-        }
-
-    });
-
-});
 
 /* =========================
    PDF ACTIVATION

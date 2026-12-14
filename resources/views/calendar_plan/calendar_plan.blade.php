@@ -1,5 +1,6 @@
 @if (request()->routeIs('calendar-plan'))
     <x-accessibility-controls />
+    <x-scroll-heading-assets />
 @endif
 
 <section id="calendar-plan-section" class="calendar-plan-section">
@@ -37,7 +38,7 @@
         position: absolute;
         top: 50%;
         left: 50%;
-        transform: translate(-50%, -50%);
+        transform: translate3d(var(--scroll-heading-x, 0px), -50%, 0);
 
         font-size: clamp(64px, 11vw, 160px);
         font-weight: 800;
@@ -53,8 +54,6 @@
         pointer-events: none;
 
         z-index: 0;
-
-        will-change: transform;
 
         width: max-content;
     }
@@ -314,11 +313,11 @@
 
 </style>
 
-<div class="calendar-hero">
+<div class="calendar-hero" data-scroll-heading-region>
 
     <div class="container">
 
-        <div class="calendar-bg-text" id="calendarBg">
+        <div class="calendar-bg-text" id="calendarBg" data-scroll-heading aria-hidden="true">
             КАЛЕНДАРНИЙ ПЛАН КАЛЕНДАРНИЙ ПЛАН КАЛЕНДАРНИЙ ПЛАН КАЛЕНДАРНИЙ ПЛАН
         </div>
 
@@ -408,21 +407,6 @@
 <script>
 
     document.addEventListener('DOMContentLoaded', () => {
-
-        const bgText = document.getElementById('calendarBg');
-
-        window.addEventListener('scroll', () => {
-
-            const scrollPos = window.scrollY;
-
-            if (bgText) {
-
-                bgText.style.transform =
-                    `translateY(-50%) translateX(calc(-50% - ${scrollPos * 0.3}px))`;
-
-            }
-
-        });
 
         document.querySelectorAll('.calendar-card').forEach(card => {
 

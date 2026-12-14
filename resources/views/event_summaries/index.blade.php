@@ -29,8 +29,7 @@
         letter-spacing: -.05em;
         line-height: 1;
         white-space: nowrap;
-        transform: translate3d(-50%, -50%, 0);
-        will-change: transform;
+        transform: translate3d(var(--scroll-heading-x, 0px), -50%, 0);
     }
 
     .event-summaries-content {
@@ -179,8 +178,8 @@
 <section id="event-summaries-section" class="event-summaries-section">
     <div class="container-1200 event-summaries-content">
         <div class="event-summaries-heading">
-            <div class="event-summaries-watermark" aria-hidden="true">
-                <div class="event-summaries-watermark-track" id="eventSummariesWatermarkTrack">
+            <div class="event-summaries-watermark" data-scroll-heading-region aria-hidden="true">
+                <div class="event-summaries-watermark-track" id="eventSummariesWatermarkTrack" data-scroll-heading>
                     ПІДСУМКИ ЗАХОДІВ&nbsp;&nbsp;ПІДСУМКИ ЗАХОДІВ&nbsp;&nbsp;ПІДСУМКИ ЗАХОДІВ
                 </div>
             </div>
@@ -241,29 +240,3 @@
         @endif
     </div>
 </section>
-
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const section = document.getElementById('event-summaries-section');
-        const watermarkTrack = document.getElementById('eventSummariesWatermarkTrack');
-
-        if (!section || !watermarkTrack) {
-            return;
-        }
-
-        function updateWatermarkPosition() {
-            const sectionTop = section.getBoundingClientRect().top + window.scrollY;
-            const scrollInsideSection = window.scrollY - sectionTop;
-            const offset = scrollInsideSection * .24;
-
-            watermarkTrack.style.transform =
-                `translate3d(calc(-50% - ${offset}px), -50%, 0)`;
-        }
-
-        window.addEventListener('scroll', updateWatermarkPosition, {
-            passive: true,
-        });
-
-        updateWatermarkPosition();
-    });
-</script>

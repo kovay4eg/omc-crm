@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="{{ asset('css/team-departments.css') }}?v=20261117-4">
+<link rel="stylesheet" href="{{ asset('css/team-departments.css') }}?v=20261214-1">
 @php
     $teamBannerUrl = $teamBannerUrl
         ?? \App\Support\MediaUrl::storageVersioned($settings?->team_banner);
@@ -8,9 +8,9 @@
 
     <div class="container">
 
-        <div class="team-title-block">
+        <div class="team-title-block" data-scroll-heading-region>
 
-            <div class="team-hero-bg" id="heroBg">
+            <div class="team-hero-bg" id="heroBg" data-scroll-heading aria-hidden="true">
                 КОМАНДА КОМАНДА КОМАНДА КОМАНДА КОМАНДА
             </div>
 
@@ -58,5 +58,5 @@
 
     @include('team.departments')
 </div>
-<script src="{{ asset('js/team-departments.js') }}?v=20261117-3" defer></script>
+<script src="{{ asset('js/team-departments.js') }}?v=20261214-1" defer></script>
 </section>

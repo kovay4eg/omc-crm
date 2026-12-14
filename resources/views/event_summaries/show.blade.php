@@ -4,7 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <x-public-touch-policy />
-    <x-favicon />
+    @php
+        $festiveAssets = \App\Support\PublicSiteAppearance::forRequest()->newYearAssets;
+    @endphp
+    <x-favicon :festive="$festiveAssets" />
     @php
         $summarySmmSettings = \App\Models\HomepageSetting::first();
         $summarySmmTitle = $summary->smm_title ?: 'Підсумок заходу: ' . $summary->event->title;
@@ -64,7 +67,7 @@
     </style>
 </head>
 <body>
-    <x-preloader />
+    <x-preloader :festive="$festiveAssets" />
 
     <x-header />
 

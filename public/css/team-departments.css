@@ -33,7 +33,7 @@
     position:absolute;
     top:50%;
     left:50%;
-    transform:translate(-50%, -50%);
+    transform:translate3d(var(--scroll-heading-x, 0px), -50%, 0);
     font-size:clamp(64px, 11vw, 160px);
     font-weight:800;
     line-height:1;
@@ -44,7 +44,6 @@
     pointer-events:none;
     z-index:0;
     width:max-content;
-    will-change:transform;
 }
 
 .team-section .team-title{

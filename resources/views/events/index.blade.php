@@ -56,8 +56,7 @@
         font-weight: 800;
         line-height: 1;
         white-space: nowrap;
-        will-change: transform;
-        transform: translate3d(-50%, -50%, 0);
+        transform: translate3d(var(--scroll-heading-x, 0px), -50%, 0);
     }
 
     .events-watermark-text {
@@ -660,8 +659,8 @@
 <section id="events-section" class="events-page">
     <div class="events-container">
         <section class="events-hero" aria-labelledby="events-title">
-            <div class="events-watermark" aria-hidden="true">
-                <div class="events-watermark-track" id="eventsWatermarkTrack">
+            <div class="events-watermark" data-scroll-heading-region aria-hidden="true">
+                <div class="events-watermark-track" id="eventsWatermarkTrack" data-scroll-heading>
                     <span class="events-watermark-text">
                         АНОНСИ ЗАХОДІВ&nbsp;&nbsp;АНОНСИ ЗАХОДІВ&nbsp;&nbsp;АНОНСИ ЗАХОДІВ&nbsp;&nbsp;АНОНСИ ЗАХОДІВ&nbsp;&nbsp;АНОНСИ ЗАХОДІВ
                     </span>
@@ -940,25 +939,8 @@
         const modalEventName = document.getElementById('eventModalEventName');
         const submitButton = document.getElementById('eventModalSubmit');
         const toast = document.getElementById('eventToast');
-        const eventsSection = document.getElementById('events-section');
-        const watermarkTrack = document.getElementById('eventsWatermarkTrack');
 
         let toastTimeout;
-
-        function updateWatermarkPosition() {
-            if (!eventsSection || !watermarkTrack) {
-                return;
-            }
-
-            const sectionTop =
-                eventsSection.getBoundingClientRect().top + window.scrollY;
-
-            const scrollInsideSection = window.scrollY - sectionTop;
-            const offset = scrollInsideSection * 0.28;
-
-            watermarkTrack.style.transform =
-                `translate3d(calc(-50% - ${offset}px), -50%, 0)`;
-        }
 
         function showToast(message, type = 'warning') {
             window.clearTimeout(toastTimeout);
@@ -1003,12 +985,6 @@
                 document.getElementById('registrationName').focus();
             }, 100);
         }
-
-        window.addEventListener('scroll', updateWatermarkPosition, {
-            passive: true,
-        });
-
-        updateWatermarkPosition();
 
         document.querySelectorAll('[data-registration-open]').forEach(button => {
             button.addEventListener('click', () => openModal(button));

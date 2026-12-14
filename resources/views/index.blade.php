@@ -4,7 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <x-public-touch-policy />
-    <x-favicon />
+    <x-scroll-heading-assets />
+    @php
+        $festiveAssets = \App\Support\PublicSiteAppearance::forRequest()->newYearAssets;
+    @endphp
+    <x-favicon :festive="$festiveAssets" />
     @php
         $homepageSmmTitle = $settings?->smm_title ?: 'Обласний молодіжний центр Полтавської обласної ради';
         $homepageSmmDescription = $settings?->smm_description ?: 'Молодіжні можливості, події та ініціативи Полтавщини.';
@@ -71,9 +75,9 @@
         #bgTextSecondary {
             position: absolute;
             top: 50%;
-            left: 0;
+            left: 50%;
             z-index: 0;
-            width: 250vw;
+            width: max-content;
             color: #eef0ff;
             font-size: clamp(64px, 11vw, 160px);
             font-weight: 800;
@@ -82,8 +86,7 @@
             text-transform: uppercase;
             white-space: nowrap;
             pointer-events: none;
-            transform: translateY(-50%);
-            will-change: transform;
+            transform: translate3d(var(--scroll-heading-x, 0px), -50%, 0);
         }
 
         .title-block h2 {
@@ -691,7 +694,7 @@
     $settings = \App\Models\HomepageSetting::first();
 @endphp
 
-<x-preloader />
+<x-preloader :festive="$festiveAssets" />
 
 <x-header />
 
@@ -716,8 +719,8 @@
 
 <section class="content-section">
     <div class="container-1200">
-        <div class="title-block">
-            <div id="bgText">Напрями діяльності &nbsp; Напрями діяльності</div>
+        <div class="title-block" data-scroll-heading-region>
+            <div id="bgText" data-scroll-heading aria-hidden="true">Напрями діяльності &nbsp; Напрями діяльності</div>
 
             <h2>Головні напрями діяльності:</h2>
         </div>
@@ -753,8 +756,8 @@
 
 <section id="about-section" class="info-accordion-section">
     <div class="container-1200">
-        <div class="title-block">
-            <div id="bgTextSecondary">Про нас &nbsp; Про нас &nbsp; Про нас &nbsp; Про нас</div>
+        <div class="title-block" data-scroll-heading-region>
+            <div id="bgTextSecondary" data-scroll-heading aria-hidden="true">Про нас &nbsp; Про нас &nbsp; Про нас &nbsp; Про нас</div>
 
             <h2>Про нас</h2>
         </div>
@@ -988,8 +991,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const mainCards = document.querySelectorAll('.card');
     const targetCards = document.querySelectorAll('.t-card');
     const flowers = document.querySelectorAll('.icon-flower');
-    const bgText1 = document.getElementById('bgText');
-    const bgText2 = document.getElementById('bgTextSecondary');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const accordionButtons = document.querySelectorAll('.accordion-button');
     const toggleBtn = document.getElementById('toggleAboutMore');
     const wrapper = document.getElementById('aboutMoreWrapper');
@@ -1021,13 +1023,15 @@ document.addEventListener('DOMContentLoaded', () => {
         { selector: '#events-section', menu: 'events' },
         { selector: '#event-summaries-section', menu: 'results' },
         { selector: '#contacts-section', menu: 'contacts' }
-    ];
+    ].map(({ selector, menu }) => ({ element: document.querySelector(selector), menu }));
+    const sectionOnlyLinks = [navigationItems.events, navigationItems.results, navigationItems.contacts];
+    let navigationFrame = null;
 
     accordionButtons.forEach(button => {
         button.addEventListener('click', function () {
             const flower = this.querySelector('.icon-flower');
 
-            if (!flower || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            if (!flower || reducedMotion.matches) {
                 return;
             }
 
@@ -1046,41 +1050,31 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    let aboutScrollAnimationFrame = null;
+    let flowerScrollAnimationFrame = null;
 
-    function updateAboutScrollEffects() {
-        aboutScrollAnimationFrame = null;
+    function updateFlowerScrollEffect() {
+        flowerScrollAnimationFrame = null;
 
-        const scrollPosition = window.scrollY;
-
-        flowers.forEach(flower => {
-            flower.style.setProperty(
-                '--flower-scroll-rotation',
-                `${scrollPosition * .45}deg`,
-            );
-        });
-
-        if (bgText1) {
-            bgText1.style.transform =
-                `translateY(-50%) translateX(-${scrollPosition * .3}px)`;
-        }
-
-        if (bgText2) {
-            bgText2.style.transform =
-                `translateY(-50%) translateX(-${scrollPosition * .3}px)`;
-        }
-    }
-
-    function scheduleAboutScrollEffects() {
-        if (aboutScrollAnimationFrame !== null) {
+        if (reducedMotion.matches) {
             return;
         }
 
-        aboutScrollAnimationFrame = window.requestAnimationFrame(updateAboutScrollEffects);
+        const rotation = `${window.scrollY * .45}deg`;
+        flowers.forEach(flower => {
+            flower.style.setProperty('--flower-scroll-rotation', rotation);
+        });
     }
 
-    window.addEventListener('scroll', scheduleAboutScrollEffects, { passive: true });
-    updateAboutScrollEffects();
+    function scheduleFlowerScrollEffect() {
+        if (reducedMotion.matches || flowerScrollAnimationFrame !== null) {
+            return;
+        }
+
+        flowerScrollAnimationFrame = window.requestAnimationFrame(updateFlowerScrollEffect);
+    }
+
+    window.addEventListener('scroll', scheduleFlowerScrollEffect, { passive: true });
+    updateFlowerScrollEffect();
 
     const observer = new IntersectionObserver(entries => {
         entries.forEach(entry => {
@@ -1176,24 +1170,18 @@ document.addEventListener('DOMContentLoaded', () => {
     window.scrollTo(0, 0);
 
     function setActiveMenu(menuName) {
+        const activeItem = navigationItems[menuName];
         Object.values(navigationItems).forEach(item => {
-            if (item) {
-                item.classList.remove('active');
-            }
+            item?.classList.toggle('active', item === activeItem);
         });
-
-        if (navigationItems[menuName]) {
-            navigationItems[menuName].classList.add('active');
-        }
     }
 
     function handleScroll() {
+        navigationFrame = null;
         const activationPoint = (header ? header.offsetHeight : 0) + 30;
         let activeMenu = null;
 
-        navigationSections.forEach(section => {
-            const element = document.querySelector(section.selector);
-
+        navigationSections.forEach(({ element, menu }) => {
             if (!element) {
                 return;
             }
@@ -1204,7 +1192,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 position.top <= activationPoint
                 && position.bottom > activationPoint
             ) {
-                activeMenu = section.menu;
+                activeMenu = menu;
             }
         });
 
@@ -1216,7 +1204,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (window.scrollY < 200) {
             setActiveMenu('home');
+        } else {
+            sectionOnlyLinks.forEach(link => link?.classList.remove('active'));
         }
+    }
+
+    function scheduleNavigationUpdate() {
+        if (navigationFrame === null) navigationFrame = window.requestAnimationFrame(handleScroll);
     }
 
     const hiddenMenuLinks = document.querySelectorAll(
@@ -1256,13 +1250,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener(
         'scroll',
-        handleScroll,
+        scheduleNavigationUpdate,
         { passive: true }
     );
 
     window.addEventListener(
         'resize',
-        handleScroll
+        scheduleNavigationUpdate
     );
 
     handleScroll();

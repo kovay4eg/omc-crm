@@ -1,6 +1,13 @@
+@props(['festive' => false])
+
 @php
-    $preloaderSettings = \App\Models\HomepageSetting::first();
-    $preloaderLogo = \App\Support\BrandLogo::resolve($preloaderSettings?->logo);
+    if ($festive) {
+        $festiveLogo = 'images/holiday/new-year-favicon.svg';
+        $preloaderLogo = asset($festiveLogo).'?v='.filemtime(public_path($festiveLogo));
+    } else {
+        $preloaderSettings = \App\Models\HomepageSetting::first();
+        $preloaderLogo = \App\Support\BrandLogo::resolve($preloaderSettings?->logo);
+    }
 @endphp
 
 <script>document.documentElement.classList.add('is-site-loading');</script>
@@ -144,6 +151,75 @@
         .site-preloader-logo { max-height: 78px; }
     }
 
+    @if ($festive)
+        .site-preloader--new-year {
+            background:
+                radial-gradient(ellipse at 14% 17%, #dceeff, transparent 54%),
+                radial-gradient(ellipse at 86% 84%, #fff0ca, transparent 52%),
+                #f7fbff;
+        }
+
+        .site-preloader--new-year::before {
+            inset: 0;
+            width: auto;
+            aspect-ratio: auto;
+            border-radius: 0;
+            background:
+                radial-gradient(circle at 12% 24%, #a9cbea 0 2px, transparent 3px),
+                radial-gradient(circle at 83% 18%, #dfb756 0 2px, transparent 3px),
+                radial-gradient(circle at 24% 75%, #e1ba62 0 3px, transparent 4px),
+                radial-gradient(circle at 91% 66%, #b3d1ec 0 3px, transparent 4px),
+                radial-gradient(circle at 64% 88%, #a9cbea 0 2px, transparent 3px);
+            animation: none;
+        }
+
+        .site-preloader--new-year::after { display: none; }
+
+        .site-preloader--new-year .site-preloader-orbit {
+            width: clamp(215px, 33vw, 290px);
+            border-color: rgba(59, 102, 166, .25);
+        }
+
+        .site-preloader--new-year .site-preloader-orbit::before {
+            background: #eab850;
+            box-shadow: 0 0 0 5px rgba(234, 184, 80, .18);
+        }
+
+        .site-preloader--new-year .site-preloader-orbit::after {
+            background: #8cc4f0;
+            box-shadow: 0 0 0 5px rgba(140, 196, 240, .18);
+        }
+
+        .site-preloader--new-year .site-preloader-logo-wrap {
+            box-sizing: border-box;
+            gap: 8px;
+            min-height: auto;
+            width: min(340px, 82vw);
+            background: #fff;
+            border-color: rgba(176, 128, 35, .26);
+            box-shadow: 0 16px 42px rgba(37, 73, 139, .12);
+        }
+
+        .site-preloader--new-year .site-preloader-logo-wrap::before {
+            border-color: rgba(176, 128, 35, .15);
+        }
+
+        .site-preloader--new-year .site-preloader-logo {
+            width: clamp(64px, 21vw, 92px);
+            max-height: 22vh;
+        }
+
+        .site-preloader-greeting {
+            margin: 0;
+            color: #132962;
+            font-size: clamp(20px, 4.5vw, 27px);
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .site-preloader--new-year .site-preloader-dots span:nth-child(2) { background: #b88119; }
+    @endif
+
     @media (prefers-reduced-motion: reduce) {
         .site-preloader *,
         .site-preloader::before,
@@ -151,12 +227,15 @@
     }
 </style>
 
-<div id="sitePreloader" class="site-preloader" role="status" aria-live="polite">
+<div id="sitePreloader" class="site-preloader{{ $festive ? ' site-preloader--new-year' : '' }}" role="status" aria-live="polite">
     <div class="site-preloader-content">
         <div class="site-preloader-orbit" aria-hidden="true"></div>
 
         <div class="site-preloader-logo-wrap">
             <img class="site-preloader-logo" src="{{ $preloaderLogo }}" alt="Обласний молодіжний центр Полтавської обласної ради">
+            @if ($festive)
+                <p class="site-preloader-greeting">З Новим роком!</p>
+            @endif
         </div>
 
         <div class="site-preloader-dots" aria-hidden="true"><span></span><span></span><span></span></div>

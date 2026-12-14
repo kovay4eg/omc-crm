@@ -1,15 +1,7 @@
 @php
     $settings = \App\Models\HomepageSetting::first();
-    $siteAppearanceSettings = \App\Models\SiteSetting::first();
-    $holidayPreviewKey = app()->environment(['local', 'testing'])
-        ? request()->string('holiday-preview')->toString()
-        : '';
-    $holidayTheme = $holidayPreviewKey !== ''
-        ? \App\Support\HolidayTheme::preview($holidayPreviewKey)
-        : ($siteAppearanceSettings?->holiday_logos_enabled
-            ? \App\Support\HolidayTheme::current()
-            : null);
-    $winterDecorEnabled = (bool) $siteAppearanceSettings?->winter_decor_enabled;
+    $siteAppearance = \App\Support\PublicSiteAppearance::forRequest();
+    $holidayTheme = $siteAppearance->holidayTheme;
     $isStandalonePublicPage = request()->routeIs(
         'event-summaries.*',
         'events.show',
@@ -20,8 +12,8 @@
 
 <x-accessibility-controls />
 
-@if ($winterDecorEnabled)
-    <x-winter-decoration />
+@if ($siteAppearance->winterDecorEnabled)
+    <x-winter-decoration :snow-intensity="$siteAppearance->snowIntensity->value" />
 @endif
 
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -836,47 +828,14 @@
         activeLink.classList.add('active');
     }
 
-    function getActiveSectionLink() {
-        if (!header || window.location.pathname !== '/') {
-            return null;
-        }
-
-        const activationPoint = header.offsetHeight + 30;
-
-        return sectionNavigation.find(({ sectionId }) => {
-            const section = document.getElementById(sectionId);
-
-            if (!section) {
-                return false;
-            }
-
-            const position = section.getBoundingClientRect();
-
-            return position.top <= activationPoint && position.bottom > activationPoint;
-        })?.link ?? null;
-    }
-
+    // The homepage owns section highlighting; the shared header only
+    // changes its scrolled appearance once per threshold crossing.
+    let headerScrolled = header?.classList.contains('scrolled');
     function updateHeaderState() {
-        if (header) {
-            if (window.scrollY > 20) {
-                header.classList.add('scrolled');
-            } else {
-                header.classList.remove('scrolled');
-            }
-        }
-
-        const activeSectionLink = getActiveSectionLink();
-
-        if (activeSectionLink) {
-            window.requestAnimationFrame(() => activateSectionMenu(activeSectionLink));
-
-            return;
-        }
-
-        if (window.location.pathname === '/') {
-            sectionNavigation.forEach(({ link }) => {
-                link?.classList.remove('active');
-            });
+        const scrolled = window.scrollY > 20;
+        if (header && scrolled !== headerScrolled) {
+            header.classList.toggle('scrolled', scrolled);
+            headerScrolled = scrolled;
         }
     }
 

@@ -10,6 +10,20 @@ final class HolidayTheme
     /**
      * @return array{key: string, greeting: string}|null
      */
+    public static function forSite(bool $holidayLogosEnabled, bool $winterDecorEnabled): ?array
+    {
+        if (! $holidayLogosEnabled) {
+            return null;
+        }
+
+        return self::current() ?? ($winterDecorEnabled
+            ? self::theme('first-day-winter', 'Полтавський обласний молодіжний центр — зимове оформлення')
+            : null);
+    }
+
+    /**
+     * @return array{key: string, greeting: string}|null
+     */
     public static function preview(string $key): ?array
     {
         return match ($key) {

@@ -1,3 +1,5 @@
+@props(['snowIntensity' => 'medium'])
+
 @once
     <style>
         :root {
@@ -123,6 +125,7 @@
 
         @media (prefers-reduced-motion: reduce) {
             .omc-snowfall { display: none; }
+            .omc-winter-bulb, .omc-winter-bulb::after { animation: none; }
         }
     </style>
 
@@ -161,24 +164,32 @@
         </div>
     </div>
 
-    <canvas id="omcSnowfall" class="omc-snowfall" aria-hidden="true"></canvas>
+    <canvas
+        id="omcSnowfall"
+        class="omc-snowfall"
+        aria-hidden="true"
+        width="1"
+        height="1"
+        data-snow-intensity="{{ $snowIntensity }}"
+    ></canvas>
 
     <script>
         (() => {
             const garland = document.querySelector('.omc-winter-garland');
             let garlandObserver = null;
+            let garlandInitialized = false;
+
+            const syncGarlandClearance = () => {
+                const garlandHeight = Math.ceil(garland.getBoundingClientRect().height);
+                document.documentElement.style.setProperty(
+                    '--omc-winter-reserve',
+                    `${garlandHeight + 12}px`,
+                );
+            };
 
             const initializeGarlandClearance = () => {
-                if (!garland) return;
-
-                const syncGarlandClearance = () => {
-                    const garlandHeight = Math.ceil(garland.getBoundingClientRect().height);
-                    document.documentElement.style.setProperty(
-                        '--omc-winter-reserve',
-                        `${garlandHeight + 12}px`,
-                    );
-                };
-
+                if (!garland || garlandInitialized) return;
+                garlandInitialized = true;
                 syncGarlandClearance();
                 window.addEventListener('resize', syncGarlandClearance, { passive: true });
 
@@ -194,93 +205,18 @@
                 initializeGarlandClearance();
             }
 
-            const canvas = document.getElementById('omcSnowfall');
-            if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-            const context = canvas.getContext('2d', { alpha: true });
-            if (!context) return;
-
-            const flakes = [];
-            let width = 0;
-            let height = 0;
-            let animationFrame = 0;
-            let lastFrame = 0;
-
-            const resetFlake = (flake, randomY = false) => {
-                flake.x = Math.random() * width;
-                flake.y = randomY ? Math.random() * height : -12;
-                flake.radius = 1.2 + Math.random() * 3.8;
-                flake.speed = .28 + Math.random() * .82;
-                flake.drift = -.3 + Math.random() * .6;
-                flake.alpha = .2 + Math.random() * .48;
-                flake.shape = Math.random() > .67 ? 'crystal' : 'dot';
-                flake.rotation = Math.random() * Math.PI;
-                flake.spin = -.004 + Math.random() * .008;
-            };
-
-            const resize = () => {
-                const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-                width = window.innerWidth;
-                height = window.innerHeight;
-                canvas.width = Math.round(width * ratio);
-                canvas.height = Math.round(height * ratio);
-                canvas.style.width = width + 'px';
-                canvas.style.height = height + 'px';
-                context.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-                const targetCount = width < 768 ? 38 : 78;
-                flakes.length = targetCount;
-                for (let index = 0; index < targetCount; index += 1) {
-                    flakes[index] ||= {};
-                    resetFlake(flakes[index], true);
-                }
-            };
-
-            const draw = timestamp => {
-                animationFrame = requestAnimationFrame(draw);
-                if (document.hidden || timestamp - lastFrame < 32) return;
-                lastFrame = timestamp;
-                context.clearRect(0, 0, width, height);
-
-                flakes.forEach(flake => {
-                    flake.y += flake.speed;
-                    flake.x += flake.drift + Math.sin((flake.y + flake.radius) * .018) * .12;
-                    flake.rotation += flake.spin;
-                    if (flake.y > height + 10 || flake.x < -15 || flake.x > width + 15) resetFlake(flake);
-
-                    context.save();
-                    context.translate(flake.x, flake.y);
-                    context.rotate(flake.rotation);
-                    context.strokeStyle = `rgba(139, 181, 255, ${flake.alpha})`;
-                    context.fillStyle = `rgba(151, 191, 255, ${flake.alpha})`;
-                    context.shadowColor = 'rgba(255, 255, 255, .9)';
-                    context.shadowBlur = 4;
-
-                    if (flake.shape === 'crystal' && flake.radius > 2.4) {
-                        context.lineWidth = Math.max(.65, flake.radius * .18);
-                        context.beginPath();
-                        for (let arm = 0; arm < 6; arm += 1) {
-                            context.moveTo(0, 0);
-                            context.lineTo(0, -flake.radius * 1.8);
-                            context.rotate(Math.PI / 3);
-                        }
-                        context.stroke();
-                    } else {
-                        context.beginPath();
-                        context.arc(0, 0, flake.radius, 0, Math.PI * 2);
-                        context.fill();
-                    }
-                    context.restore();
-                });
-            };
-
-            resize();
-            animationFrame = requestAnimationFrame(draw);
-            window.addEventListener('resize', resize, { passive: true });
+            window.addEventListener('pageshow', initializeGarlandClearance);
             window.addEventListener('pagehide', () => {
-                cancelAnimationFrame(animationFrame);
+                if (!garlandInitialized) return;
+                window.removeEventListener('resize', syncGarlandClearance);
                 garlandObserver?.disconnect();
-            }, { once: true });
+                garlandObserver = null;
+                garlandInitialized = false;
+            });
         })();
     </script>
+    <script
+        src="{{ asset('js/winter-snowfall.js') }}?v={{ filemtime(public_path('js/winter-snowfall.js')) }}"
+        defer
+    ></script>
 @endonce

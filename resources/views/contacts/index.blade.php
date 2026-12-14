@@ -61,8 +61,7 @@
         letter-spacing: -.05em;
         line-height: 1;
         white-space: nowrap;
-        transform: translate3d(-50%, -50%, 0);
-        will-change: transform;
+        transform: translate3d(var(--scroll-heading-x, 0px), -50%, 0);
     }
 
     .contacts-title {
@@ -205,8 +204,8 @@
 <section id="contacts-section" class="contacts-section">
     <div class="container-1200 contacts-content">
         <div class="contacts-heading">
-            <div class="contacts-watermark" aria-hidden="true">
-                <div class="contacts-watermark-track" id="contactsWatermarkTrack">
+            <div class="contacts-watermark" data-scroll-heading-region aria-hidden="true">
+                <div class="contacts-watermark-track" id="contactsWatermarkTrack" data-scroll-heading>
                     КОНТАКТИ&nbsp;&nbsp;КОНТАКТИ&nbsp;&nbsp;КОНТАКТИ&nbsp;&nbsp;КОНТАКТИ
                 </div>
             </div>
@@ -278,29 +277,3 @@
         </div>
     </div>
 </section>
-
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const section = document.getElementById('contacts-section');
-        const watermarkTrack = document.getElementById('contactsWatermarkTrack');
-
-        if (!section || !watermarkTrack) {
-            return;
-        }
-
-        function updateWatermarkPosition() {
-            const sectionTop = section.getBoundingClientRect().top + window.scrollY;
-            const scrollInsideSection = window.scrollY - sectionTop;
-            const offset = scrollInsideSection * .24;
-
-            watermarkTrack.style.transform =
-                `translate3d(calc(-50% - ${offset}px), -50%, 0)`;
-        }
-
-        window.addEventListener('scroll', updateWatermarkPosition, {
-            passive: true,
-        });
-
-        updateWatermarkPosition();
-    });
-</script>

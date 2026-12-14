@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SnowIntensity;
 use App\Models\Concerns\DeletesMediaFiles;
 use Illuminate\Database\Eloquent\Model;
 
@@ -25,6 +26,11 @@ class SiteSetting extends Model
             'holiday_logos_enabled' => 'boolean',
             'winter_decor_enabled' => 'boolean',
         ];
+    }
+
+    public function snowIntensityPreset(): SnowIntensity
+    {
+        return SnowIntensity::tryFrom($this->snow_intensity ?? '') ?? SnowIntensity::Medium;
     }
 
     protected function mediaFields(): array

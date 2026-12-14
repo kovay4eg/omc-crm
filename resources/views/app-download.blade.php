@@ -7,6 +7,10 @@
     <meta name="robots" content="index,follow">
     <title>Завантажити ОМЦ CRM</title>
     <meta name="description" content="Офіційні посилання для завантаження ОМЦ CRM на Android та iOS.">
+    @php
+        $festiveAssets = \App\Support\PublicSiteAppearance::forRequest()->newYearAssets;
+    @endphp
+    <x-favicon :festive="$festiveAssets" />
     <style>
         :root {
             color-scheme: light;
@@ -287,7 +291,7 @@
     </style>
 </head>
 <body>
-<x-preloader />
+<x-preloader :festive="$festiveAssets" />
 
 <main class="page">
     <header class="brand">

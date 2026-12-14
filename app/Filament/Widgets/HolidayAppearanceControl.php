@@ -2,10 +2,12 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\SnowIntensity;
 use App\Models\SiteSetting;
 use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class HolidayAppearanceControl extends Widget
 {
@@ -17,6 +19,8 @@ class HolidayAppearanceControl extends Widget
 
     public bool $winterDecorEnabled = false;
 
+    public string $snowIntensity = SnowIntensity::Medium->value;
+
     public static function canView(): bool
     {
         return Auth::user()?->isAdminPro() ?? false;
@@ -27,6 +31,7 @@ class HolidayAppearanceControl extends Widget
         $settings = SiteSetting::query()->first();
         $this->holidayLogosEnabled = (bool) $settings?->holiday_logos_enabled;
         $this->winterDecorEnabled = (bool) $settings?->winter_decor_enabled;
+        $this->snowIntensity = ($settings?->snowIntensityPreset() ?? SnowIntensity::Medium)->value;
     }
 
     public function toggleHolidayLogos(): void
@@ -59,6 +64,32 @@ class HolidayAppearanceControl extends Widget
         );
 
         $this->notify('Гірлянда та снігопад', $this->winterDecorEnabled);
+    }
+
+    public function saveSnowIntensity(): void
+    {
+        $this->authorizeAdminPro();
+
+        $validated = $this->validate(
+            ['snowIntensity' => ['required', Rule::enum(SnowIntensity::class)]],
+            [
+                'snowIntensity.required' => 'Оберіть інтенсивність снігу.',
+                'snowIntensity.enum' => 'Оберіть один із доступних рівнів інтенсивності снігу.',
+            ],
+        );
+        $preset = SnowIntensity::from($validated['snowIntensity']);
+        $settings = SiteSetting::query()->first() ?? new SiteSetting;
+        $settings->snow_intensity = $preset->value;
+
+        if ($settings->isDirty('snow_intensity')) {
+            $settings->save();
+            system_log('update_snow_intensity', 'Інтенсивність снігу: '.$preset->label().'.');
+        }
+
+        Notification::make()
+            ->title('Інтенсивність снігу збережено')
+            ->success()
+            ->send();
     }
 
     private function authorizeAdminPro(): void

@@ -94,8 +94,8 @@
         {{-- Заголовок --}}
         <div class="title-container position-relative mb-4 py-2 d-flex justify-content-between align-items-center">
             {{-- Фоновий рухомий текст --}}
-            <div class="bg-watermark-wrapper d-block" aria-hidden="true">
-                <div id="bgWatermark" class="bg-watermark-track text-uppercase">
+            <div class="bg-watermark-wrapper d-block" data-scroll-heading-region aria-hidden="true">
+                <div id="bgWatermark" class="bg-watermark-track text-uppercase" data-scroll-heading>
                     <span class="bg-watermark-text">ДЕ МИ МОЖЕМО ЗУСТРІТИСЯ</span>
                     <span class="bg-watermark-text">ДЕ МИ МОЖЕМО ЗУСТРІТИСЯ</span>
                     <span class="bg-watermark-text">ДЕ МИ МОЖЕМО ЗУСТРІТИСЯ</span>
@@ -436,9 +436,11 @@
     }
 
     .bg-watermark-track {
+        position: relative;
+        left: 50%;
         display: flex;
         width: max-content;
-        will-change: transform;
+        transform: translate3d(var(--scroll-heading-x, 0px), 0, 0);
     }
 
     .bg-watermark-text {
@@ -973,7 +975,6 @@
 </style>
 
 <script>
-    let watermarkAnimationFrame = null;
     let structureCarousels = [];
 
     function initializeStructureCarousel(root) {
@@ -1129,44 +1130,12 @@
             .filter(Boolean);
     }
 
-    function updateWatermarkPosition() {
-        const watermark = document.getElementById('bgWatermark');
-        const firstText = watermark?.querySelector('.bg-watermark-text');
-
-        if (!watermark || !firstText) {
-            return;
-        }
-
-        const textWidth = firstText.offsetWidth;
-
-        if (!textWidth) {
-            return;
-        }
-
-        const scrollOffset = (window.scrollY * 0.45) % textWidth;
-
-        watermark.style.transform = `translate3d(${-textWidth - scrollOffset}px, 0, 0)`;
-    }
-
-    function scheduleWatermarkPosition() {
-        if (watermarkAnimationFrame !== null) {
-            return;
-        }
-
-        watermarkAnimationFrame = window.requestAnimationFrame(() => {
-            watermarkAnimationFrame = null;
-            updateWatermarkPosition();
-        });
-    }
-
     function setWatermarkText(text) {
         const watermarkTexts = document.querySelectorAll('.bg-watermark-text');
 
         watermarkTexts.forEach(watermarkText => {
             watermarkText.innerText = text;
         });
-
-        requestAnimationFrame(updateWatermarkPosition);
     }
 
     let activeViewId = null;
@@ -1313,22 +1282,13 @@
 
     window.addEventListener(
         'scroll',
-        () => {
-            scheduleWatermarkPosition();
-            schedulePanelAutoClose();
-        },
+        schedulePanelAutoClose,
         { passive: true }
-    );
-
-    window.addEventListener(
-        'resize',
-        scheduleWatermarkPosition
     );
 
     document.addEventListener(
         'DOMContentLoaded',
         () => {
-            scheduleWatermarkPosition();
             structureCarousels = initializeStructureCarousels();
         }
     );

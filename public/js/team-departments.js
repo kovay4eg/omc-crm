@@ -342,13 +342,13 @@
         }, {passive: eventName === 'touchstart'});
     });
 
-    const background = root.querySelector('#heroBg');
+    const departmentIcons = root.querySelectorAll('.dept-icon img');
     let pending = false;
     const decorate = () => {
         pending = false;
         if (motion.matches) return;
-        if (background) background.style.transform = `translate(-50%, -50%) translateX(-${window.scrollY * .3}px)`;
-        root.querySelectorAll('.dept-icon img').forEach(image => { image.style.transform = `rotate(${window.scrollY * .15}deg)`; });
+        const rotation = `rotate(${window.scrollY * .15}deg)`;
+        departmentIcons.forEach(image => { image.style.transform = rotation; });
     };
     window.addEventListener('scroll', () => { if (!pending) { pending = true; window.requestAnimationFrame(decorate); } }, {passive:true});
 })();

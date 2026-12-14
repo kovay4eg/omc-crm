@@ -116,6 +116,57 @@ class HolidayAppearanceTest extends TestCase
         }
     }
 
+    #[DataProvider('winterLogoSettings')]
+    public function test_winter_logo_respects_appearance_settings_and_calendar(
+        string $date,
+        bool $holidayLogosEnabled,
+        bool $winterDecorEnabled,
+        ?string $expectedTheme,
+        string $expectedLogoText,
+    ): void {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse($date, 'Europe/Kyiv'));
+
+        try {
+            SiteSetting::query()->create([
+                'holiday_logos_enabled' => $holidayLogosEnabled,
+                'winter_decor_enabled' => $winterDecorEnabled,
+            ]);
+
+            $response = $this->get('/')->assertOk();
+
+            if ($expectedTheme !== null) {
+                $response->assertSee("data-holiday-theme=\"{$expectedTheme}\"", false)
+                    ->assertSee("images/holiday/logos/{$expectedTheme}.svg?v=", false)
+                    ->assertSee($expectedLogoText);
+            } else {
+                $response->assertDontSee('data-holiday-theme=', false)
+                    ->assertSee('data-logo-default="'.asset('images/main-logo-desktop-svg.svg').'?v=', false);
+            }
+
+            if ($winterDecorEnabled) {
+                $response->assertSee('id="omcSnowfall"', false);
+            } else {
+                $response->assertDontSee('id="omcSnowfall"', false);
+            }
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
+    public static function winterLogoSettings(): array
+    {
+        return [
+            'ordinary day with both options' => ['2027-12-14 12:00', true, true, 'first-day-winter', 'зимове оформлення'],
+            'ordinary day without decor' => ['2027-12-14 12:00', true, false, null, ''],
+            'decor without Logos' => ['2027-12-14 12:00', false, true, null, ''],
+            'Christmas with decor' => ['2027-12-25 12:00', true, true, 'christmas', 'Різдвом Христовим'],
+            'New Year with decor' => ['2028-01-01 12:00', true, true, 'new-year', 'Новим роком'],
+            'Saint Nicholas with decor' => ['2027-12-06 12:00', true, true, 'st-nicholas', 'Днем Святого Миколая'],
+            'first day of winter without decor' => ['2027-12-01 12:00', true, false, 'first-day-winter', 'першим днем зими'],
+            'a calendar holiday with logos disabled' => ['2027-12-25 12:00', false, true, null, ''],
+        ];
+    }
+
     public function test_local_holiday_logo_preview_lists_all_svg_themes(): void
     {
         $response = $this->get('/holiday-logo-preview')->assertOk();

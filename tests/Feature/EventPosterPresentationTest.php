@@ -146,13 +146,13 @@ class EventPosterPresentationTest extends TestCase
             '/\.event-detail-placeholder\s*\{[^}]*min-height\s*:/s',
             $eventHtml,
         );
-        $this->assertStringContainsString('id="eventDetailWatermarkTrack"', $eventHtml);
+        $this->assertStringContainsString('id="eventDetailWatermarkTrack" data-scroll-heading', $eventHtml);
+        $this->assertStringContainsString('class="event-detail-watermark" data-scroll-heading-region', $eventHtml);
         $this->assertStringContainsString('АНОНСИ ЗАХОДІВ', $eventHtml);
-        $this->assertStringContainsString("window.matchMedia('(prefers-reduced-motion: reduce)')", $eventHtml);
-        $this->assertStringContainsString('scrollInsidePage * 0.28', $eventHtml);
-        $this->assertStringContainsString('translate3d(calc(-50% - ${offset}px), -50%, 0)', $eventHtml);
+        $this->assertStringContainsString('/js/scroll-headings.js?v=', $eventHtml);
+        $this->assertStringNotContainsString('scrollInsidePage', $eventHtml);
         $this->assertMatchesRegularExpression(
-            '/\.event-detail-watermark-track\s*\{[^}]*width:\s*max-content\s*;[^}]*will-change:\s*transform\s*;/s',
+            '/\.event-detail-watermark-track\s*\{[^}]*left:\s*50%\s*;[^}]*width:\s*max-content\s*;[^}]*transform:\s*translate3d\(var\(--scroll-heading-x,\s*0px\),\s*-50%,\s*0\)\s*;/s',
             $eventHtml,
         );
 
