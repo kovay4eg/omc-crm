@@ -2,6 +2,7 @@
     $settings = \App\Models\HomepageSetting::first();
     $siteAppearance = \App\Support\PublicSiteAppearance::forRequest();
     $holidayTheme = $siteAppearance->holidayTheme;
+    $holidayGreeting = $holidayTheme['greeting'] ?? null;
     $isStandalonePublicPage = request()->routeIs(
         'event-summaries.*',
         'events.show',
@@ -535,7 +536,7 @@
 <header class="header" id="header">
     <div class="container-1200 header-inner">
         <div class="logo {{ $holidayTheme ? 'logo--holiday' : '' }}" @if ($holidayTheme) data-holiday-theme="{{ $holidayTheme['key'] }}" @endif>
-            <a href="/" @if ($holidayTheme) title="{{ $holidayTheme['greeting'] }}" aria-label="{{ $holidayTheme['greeting'] }}" @endif>
+            <a href="/" @if ($holidayGreeting !== null) title="{{ $holidayGreeting }}" aria-label="{{ $holidayGreeting }}" @endif>
                 @php
                     $defaultLogo = \App\Support\BrandLogo::resolve($settings?->logo);
                     $holidayLogoPath = $holidayTheme
@@ -555,8 +556,8 @@
                     alt="Обласний молодіжний центр Полтавської обласної ради"
                     draggable="false"
                 >
-                @if ($holidayTheme)
-                    <span class="holiday-logo-tooltip" role="tooltip">{{ $holidayTheme['greeting'] }}</span>
+                @if ($holidayGreeting !== null)
+                    <span class="holiday-logo-tooltip" role="tooltip">{{ $holidayGreeting }}</span>
                 @endif
             </a>
         </div>

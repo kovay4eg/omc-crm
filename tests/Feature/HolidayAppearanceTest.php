@@ -8,6 +8,9 @@ use App\Models\SiteSetting;
 use App\Models\User;
 use App\Support\HolidayTheme;
 use Carbon\CarbonImmutable;
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -122,7 +125,7 @@ class HolidayAppearanceTest extends TestCase
         bool $holidayLogosEnabled,
         bool $winterDecorEnabled,
         ?string $expectedTheme,
-        string $expectedLogoText,
+        ?string $expectedLogoText,
     ): void {
         CarbonImmutable::setTestNow(CarbonImmutable::parse($date, 'Europe/Kyiv'));
 
@@ -136,11 +139,33 @@ class HolidayAppearanceTest extends TestCase
 
             if ($expectedTheme !== null) {
                 $response->assertSee("data-holiday-theme=\"{$expectedTheme}\"", false)
-                    ->assertSee("images/holiday/logos/{$expectedTheme}.svg?v=", false)
-                    ->assertSee($expectedLogoText);
+                    ->assertSee("images/holiday/logos/{$expectedTheme}.svg?v=", false);
             } else {
                 $response->assertDontSee('data-holiday-theme=', false)
                     ->assertSee('data-logo-default="'.asset('images/main-logo-desktop-svg.svg').'?v=', false);
+            }
+
+            $document = new DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new DOMXPath($document);
+            $logoLink = $xpath->query('//a[img[@id="siteLogo"]]')->item(0);
+            $this->assertInstanceOf(DOMElement::class, $logoLink);
+            $tooltip = $xpath->query('span[@class="holiday-logo-tooltip" and @role="tooltip"]', $logoLink)->item(0);
+            $this->assertSame('/', $logoLink->getAttribute('href'));
+            $this->assertSame(
+                'Обласний молодіжний центр Полтавської обласної ради',
+                $xpath->query('img[@id="siteLogo"]', $logoLink)->item(0)->getAttribute('alt'),
+            );
+
+            if ($expectedLogoText === null) {
+                $this->assertFalse($logoLink->hasAttribute('title'));
+                $this->assertFalse($logoLink->hasAttribute('aria-label'));
+                $this->assertNull($tooltip);
+                $response->assertDontSee('Полтавський обласний молодіжний центр — зимове оформлення');
+            } else {
+                $this->assertNotNull($tooltip);
+                $this->assertStringContainsString($expectedLogoText, $tooltip->textContent);
+                $this->assertSame($tooltip->textContent, $logoLink->getAttribute('title'));
             }
 
             if ($winterDecorEnabled) {
@@ -156,14 +181,14 @@ class HolidayAppearanceTest extends TestCase
     public static function winterLogoSettings(): array
     {
         return [
-            'ordinary day with both options' => ['2027-12-14 12:00', true, true, 'first-day-winter', 'зимове оформлення'],
-            'ordinary day without decor' => ['2027-12-14 12:00', true, false, null, ''],
-            'decor without Logos' => ['2027-12-14 12:00', false, true, null, ''],
+            'ordinary day with both options' => ['2027-12-14 12:00', true, true, 'first-day-winter', null],
+            'ordinary day without decor' => ['2027-12-14 12:00', true, false, null, null],
+            'decor without Logos' => ['2027-12-14 12:00', false, true, null, null],
             'Christmas with decor' => ['2027-12-25 12:00', true, true, 'christmas', 'Різдвом Христовим'],
             'New Year with decor' => ['2028-01-01 12:00', true, true, 'new-year', 'Новим роком'],
             'Saint Nicholas with decor' => ['2027-12-06 12:00', true, true, 'st-nicholas', 'Днем Святого Миколая'],
             'first day of winter without decor' => ['2027-12-01 12:00', true, false, 'first-day-winter', 'першим днем зими'],
-            'a calendar holiday with logos disabled' => ['2027-12-25 12:00', false, true, null, ''],
+            'a calendar holiday with logos disabled' => ['2027-12-25 12:00', false, true, null, null],
         ];
     }
 

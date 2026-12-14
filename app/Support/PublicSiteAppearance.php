@@ -7,7 +7,7 @@ use App\Models\SiteSetting;
 
 final readonly class PublicSiteAppearance
 {
-    /** @param array{key: string, greeting: string}|null $holidayTheme */
+    /** @param array{key: string, greeting: ?string}|null $holidayTheme */
     private function __construct(
         public ?array $holidayTheme,
         public bool $winterDecorEnabled,
