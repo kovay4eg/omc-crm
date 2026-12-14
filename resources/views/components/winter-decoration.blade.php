@@ -131,15 +131,7 @@
 
     <div class="omc-winter-garland" aria-hidden="true">
         <div class="omc-winter-garland__foliage">
-            <picture>
-                <source media="(max-width: 640px)" srcset="{{ asset('images/holiday/winter-garland-v2.png') }}" />
-                <source media="(max-width: 1200px)" srcset="{{ asset('images/holiday/winter-garland-tablet.png') }}" />
-                <img
-                    src="{{ asset('images/holiday/winter-garland-wide.png') }}"
-                    alt=""
-                    decoding="async"
-                />
-            </picture>
+            <x-winter-garland-picture />
         </div>
         <svg class="omc-winter-garland__wire" viewBox="0 0 1200 100" preserveAspectRatio="none" focusable="false">
             <path d="M-20 25 C120 44 230 45 340 26 S550 8 665 29 S880 49 995 26 S1140 9 1220 25" fill="none" stroke="#173a29" stroke-width="2.2" stroke-linecap="round" opacity=".82" />

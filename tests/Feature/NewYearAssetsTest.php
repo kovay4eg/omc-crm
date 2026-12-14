@@ -77,16 +77,34 @@ class NewYearAssetsTest extends TestCase
         }
     }
 
+    public function test_responsive_garland_files_stay_lightweight(): void
+    {
+        foreach (['v2' => 80_000, 'tablet' => 130_000, 'wide' => 185_000] as $variant => $maximumBytes) {
+            $path = public_path("images/holiday/winter-garland-{$variant}.webp");
+
+            $this->assertSame(IMAGETYPE_WEBP, getimagesize($path)[2]);
+            $this->assertLessThan($maximumBytes, filesize($path));
+        }
+    }
+
     private function assertAssets(TestResponse $response, bool $newYearAssets): void
     {
         if ($newYearAssets) {
             $response->assertSee('id="sitePreloader" class="site-preloader site-preloader--new-year"', false)
                 ->assertSee('class="site-preloader-logo" src="'.asset('images/holiday/logos/first-day-winter.svg').'?v=', false)
-                ->assertSee('class="site-preloader-garland"', false)
+                ->assertSeeInOrder([
+                    'class="site-preloader-garland" aria-hidden="true"',
+                    asset('images/holiday/winter-garland-v2.webp'),
+                    asset('images/holiday/winter-garland-tablet.webp'),
+                    asset('images/holiday/winter-garland-wide.webp'),
+                    'loading="lazy"',
+                    'class="site-preloader-garland-light"',
+                ], false)
                 ->assertSee('rel="icon" href="'.asset('images/holiday/new-year-favicon.svg').'?v=', false)
                 ->assertSee('rel="icon" href="'.asset('images/holiday/new-year-favicon-32.png').'?v=', false)
                 ->assertSee('rel="apple-touch-icon" href="'.asset('images/holiday/new-year-favicon-180.png').'?v=', false)
                 ->assertDontSee('class="site-preloader-greeting"', false)
+                ->assertDontSee('site-preloader-garland-sprig', false)
                 ->assertDontSee('З Новим роком!');
         } else {
             $response->assertSee('id="sitePreloader" class="site-preloader"', false)

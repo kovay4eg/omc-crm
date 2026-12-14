@@ -177,12 +177,53 @@
 
         .site-preloader-garland {
             position: absolute;
-            top: max(12px, env(safe-area-inset-top));
-            left: 50%;
-            width: min(94vw, 48rem);
-            height: auto;
-            transform: translateX(-50%);
+            top: max(8px, env(safe-area-inset-top));
+            left: 0;
+            width: 100%;
             pointer-events: none;
+        }
+
+        .site-preloader-garland picture,
+        .site-preloader-garland img {
+            display: block;
+            width: 100%;
+        }
+
+        .site-preloader-garland img {
+            height: auto;
+            max-height: 18vh;
+            filter: drop-shadow(0 4px 5px rgba(15, 42, 29, .18));
+        }
+
+        .site-preloader-garland-light {
+            position: absolute;
+            top: var(--garland-wide-y);
+            left: var(--garland-x);
+            width: clamp(6px, .8vw, 12px);
+            aspect-ratio: 4 / 5;
+            transform: translateX(-50%);
+            border-radius: 50%;
+            background: radial-gradient(circle at 36% 30%, #fff8e6, var(--garland-color) 65%);
+            box-shadow: 0 0 9px var(--garland-color);
+        }
+
+        .site-preloader-garland-light::before {
+            position: absolute;
+            bottom: 95%;
+            left: 30%;
+            width: 40%;
+            height: 3px;
+            border-radius: 1px;
+            background: #26452b;
+            content: '';
+        }
+
+        @media (max-width: 1200px) {
+            .site-preloader-garland-light { top: var(--garland-tablet-y); }
+        }
+
+        @media (max-width: 640px) {
+            .site-preloader-garland-light { top: var(--garland-mobile-y); }
         }
 
         .site-preloader--new-year .site-preloader-orbit {
@@ -218,6 +259,11 @@
         }
 
         .site-preloader--new-year .site-preloader-dots span:nth-child(2) { background: #b88119; }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+            .site-preloader-garland img { max-height: 14vh; }
+            .site-preloader--new-year .site-preloader-dots { margin-top: 16px; }
+        }
     @endif
 
     @media (prefers-reduced-motion: reduce) {
@@ -229,38 +275,17 @@
 
 <div id="sitePreloader" class="site-preloader{{ $festive ? ' site-preloader--new-year' : '' }}" role="status" aria-live="polite">
     @if ($festive)
-        <svg class="site-preloader-garland" viewBox="0 0 648 86" aria-hidden="true" focusable="false">
-            <defs>
-                <g id="site-preloader-garland-sprig" fill="none" stroke-linecap="round">
-                    <path d="M0 0Q20 2 44 12 M10 1Q9-8 2-13 M18 2Q16-10 9-15 M25 4Q25-6 18-12 M33 7Q32-2 25-7" stroke="#17624b" stroke-width="3" />
-                    <path d="M10 1q1 9-8 15 M18 2q2 12-7 17 M26 5q2 12-7 17 M34 8q4 11-4 15 M41 11l-1 11" stroke="#298367" stroke-width="2.8" />
-                </g>
-            </defs>
-            <path d="M8 13Q112 70 220 20Q324 76 428 20Q536 70 640 13" fill="none" stroke="#245743" stroke-width="3" />
-            <g>
-                <use href="#site-preloader-garland-sprig" transform="translate(12 15) rotate(15)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(51 30) rotate(7)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(94 40) rotate(-5)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(139 41) rotate(-18)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(181 31) rotate(-29)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(222 20) rotate(13)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(264 37) rotate(6)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(307 47) rotate(-11)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(352 43) rotate(-20)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(392 30) rotate(-30)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(431 20) rotate(13)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(472 35) rotate(3)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(515 43) rotate(-9)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(559 38) rotate(-22)" />
-                <use href="#site-preloader-garland-sprig" transform="translate(600 27) rotate(-34)" />
-            </g>
-            <g fill="#f9d46e" stroke="#fff7dd" stroke-width="2">
-                <circle cx="51" cy="36" r="5" /><circle cx="143" cy="51" r="5" />
-                <circle cx="243" cy="38" r="5" /><circle cx="324" cy="59" r="5" />
-                <circle cx="405" cy="38" r="5" /><circle cx="505" cy="51" r="5" />
-                <circle cx="597" cy="36" r="5" />
-            </g>
-        </svg>
+        <div class="site-preloader-garland" aria-hidden="true">
+            <x-winter-garland-picture lazy />
+            @foreach ([
+                [8, 54, 62, 48, '#ffce69'], [22, 46, 76, 72, '#9bcaff'],
+                [36, 74, 65, 54, '#ffb08f'], [50, 82, 58, 83, '#ffce69'],
+                [64, 71, 65, 55, '#9bcaff'], [78, 46, 76, 75, '#ffb08f'],
+                [92, 56, 61, 44, '#ffce69'],
+            ] as [$x, $mobileY, $tabletY, $wideY, $color])
+                <span class="site-preloader-garland-light" style="--garland-x: {{ $x }}%; --garland-mobile-y: {{ $mobileY }}%; --garland-tablet-y: {{ $tabletY }}%; --garland-wide-y: {{ $wideY }}%; --garland-color: {{ $color }}"></span>
+            @endforeach
+        </div>
     @endif
     <div class="site-preloader-content">
         <div class="site-preloader-orbit" aria-hidden="true"></div>
